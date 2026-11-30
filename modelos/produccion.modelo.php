@@ -1923,23 +1923,32 @@ class ModeloProduccion
     $stmt = null;
   }
 
-  static public function mdlVerIngresos($documento, $articulo)
+  static public function mdlVerIngresos($documento, $articulo, $idcierre = null)
   {
 
-    $stmt = Conexion::conectar()->prepare("SELECT 
-                                    * 
-                                FROM
-                                    movimientosjf_2026 
-                                WHERE documento = '$documento' 
-                                    AND articulo = '$articulo'");
+    $sql = "SELECT *
+            FROM movimientosjf_2026
+            WHERE documento = :documento
+              AND articulo = :articulo";
+
+    if ($idcierre !== null && $idcierre !== '') {
+      $sql .= " AND idcierre = :idcierre";
+    }
+
+    $sql .= " LIMIT 1";
+
+    $stmt = Conexion::conectar()->prepare($sql);
+    $stmt->bindParam(":documento", $documento, PDO::PARAM_STR);
+    $stmt->bindParam(":articulo", $articulo, PDO::PARAM_STR);
+
+    if ($idcierre !== null && $idcierre !== '') {
+      $idcierreInt = (int) $idcierre;
+      $stmt->bindParam(":idcierre", $idcierreInt, PDO::PARAM_INT);
+    }
 
     $stmt->execute();
 
     return $stmt->fetch();
-
-    $stmt->close();
-
-    $stmt = null;
   }
 
   // traemos los datos de los articulos segun el tipo de prehormado

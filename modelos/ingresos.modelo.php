@@ -1240,45 +1240,75 @@ class ModeloIngresos
 	/* 
 	* ACTUALIZAR CIERRE
 	*/
-	static public function mdlactualizarMovimiento($codigo, $articulo, $cantidadO, $cantidad)
+	static public function mdlactualizarMovimiento($codigo, $articulo, $cantidadO, $cantidad, $idcierre = null)
 	{
 
-		$sql = "UPDATE movimientosjf_2026 SET cantidad = $cantidad WHERE documento='$codigo' AND articulo='$articulo' AND cantidad=$cantidadO";
+		$sql = "UPDATE movimientosjf_2026
+				SET cantidad = :cantidad
+				WHERE documento = :documento
+				  AND articulo = :articulo
+				  AND cantidad = :cantidadO";
+
+		if ($idcierre !== null && $idcierre !== '') {
+			$sql .= " AND idcierre = :idcierre";
+		}
 
 		$stmt = Conexion::conectar()->prepare($sql);
+		$stmt->bindParam(":cantidad", $cantidad, PDO::PARAM_STR);
+		$stmt->bindParam(":documento", $codigo, PDO::PARAM_STR);
+		$stmt->bindParam(":articulo", $articulo, PDO::PARAM_STR);
+		$stmt->bindParam(":cantidadO", $cantidadO, PDO::PARAM_STR);
 
-		if ($stmt->execute()) {
+		if ($idcierre !== null && $idcierre !== '') {
+			$idcierreInt = (int) $idcierre;
+			$stmt->bindParam(":idcierre", $idcierreInt, PDO::PARAM_INT);
+		}
+
+		if ($stmt->execute() && $stmt->rowCount() > 0) {
 
 			return "ok";
 		} else {
 
 			return "error";
 		}
-
-		$stmt = null;
 	}
 
-	static public function mdlEliminarMovimiento($documento, $articulo, $cantidad)
+	static public function mdlEliminarMovimiento($documento, $articulo, $cantidad, $idcierre = null)
 	{
 
-		$sql = "DELETE 
-					FROM
-					movimientosjf_2026 
-					WHERE documento = '$documento' AND
-					articulo = '$articulo' AND
-					cantidad = '$cantidad'";
+		$sql = "DELETE FROM movimientosjf_2026
+				WHERE documento = :documento
+				  AND articulo = :articulo";
+
+		$idcierreInt = ($idcierre !== null && $idcierre !== '') ? (int) $idcierre : null;
+
+		if ($idcierreInt !== null && $idcierreInt > 0) {
+			// Taller externo: la línea queda amarrada al detalle de cierre
+			$sql .= " AND idcierre = :idcierre";
+		} else {
+			// Taller interno (idcierre 0): filtrar también por cantidad
+			$sql .= " AND cantidad = :cantidad AND (idcierre = 0 OR idcierre IS NULL)";
+		}
+
+		$sql .= " LIMIT 1";
 
 		$stmt = Conexion::conectar()->prepare($sql);
+		$stmt->bindParam(":documento", $documento, PDO::PARAM_STR);
+		$stmt->bindParam(":articulo", $articulo, PDO::PARAM_STR);
 
-		if ($stmt->execute()) {
+		if ($idcierreInt !== null && $idcierreInt > 0) {
+			$stmt->bindParam(":idcierre", $idcierreInt, PDO::PARAM_INT);
+		} else {
+			$stmt->bindParam(":cantidad", $cantidad, PDO::PARAM_STR);
+		}
+
+		if ($stmt->execute() && $stmt->rowCount() > 0) {
 
 			return "ok";
 		} else {
 
-			return $stmt->errorInfo();
+			return "error";
 		}
-
-		$stmt = null;
 	}
 
 	static public function mdlMostraAjustes()

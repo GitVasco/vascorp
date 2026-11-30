@@ -1095,11 +1095,13 @@ $(".tablaEditarDetalleIngreso").on(
         var documento = $(this).attr("codigo");
         var articulo = $(this).attr("iddetalle");
         var cantidad = $(this).attr("cantidad");
+        var idcierre = $(this).attr("idcierre") || "0";
 
         var datos = new FormData();
         datos.append("documento", documento);
         datos.append("articulo", articulo);
         datos.append("cantidad", cantidad);
+        datos.append("idcierre", idcierre);
 
         $.ajax({
             url: "ajax/ingresos.ajax.php",
@@ -1117,6 +1119,21 @@ $(".tablaEditarDetalleIngreso").on(
                     encodeURIComponent(idIngreso);
                 if (sector) {
                     urlEditar += "&sector=" + encodeURIComponent(sector);
+                }
+
+                var ok =
+                    $.trim(respuesta) === "ok" ||
+                    $.trim(respuesta) === '"ok"';
+
+                if (!ok) {
+                    swal({
+                        type: "error",
+                        title: "Error",
+                        text: "No se pudo eliminar la línea del ingreso.",
+                        showConfirmButton: true,
+                        confirmButtonText: "Cerrar",
+                    });
+                    return;
                 }
 
                 swal({

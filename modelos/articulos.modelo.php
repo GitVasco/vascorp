@@ -1003,7 +1003,11 @@ class ModeloArticulos
 								'c' AS tipo 
 								FROM
 								cierres_detallejf c 
-								LEFT JOIN cierresjf cc 
+								LEFT JOIN (
+									SELECT codigo, MAX(taller) AS taller
+									FROM cierresjf
+									GROUP BY codigo
+								) cc 
 									ON c.codigo = cc.codigo 
 								WHERE c.cantidad > 0 
 								GROUP BY cc.taller,
@@ -1455,7 +1459,11 @@ class ModeloArticulos
 								'c' AS tipo 
 								FROM
 								cierres_detallejf c 
-								LEFT JOIN cierresjf cc 
+								LEFT JOIN (
+									SELECT codigo, MAX(taller) AS taller
+									FROM cierresjf
+									GROUP BY codigo
+								) cc 
 									ON c.codigo = cc.codigo 
 								WHERE c.cantidad > 0 
 								GROUP BY cc.taller,

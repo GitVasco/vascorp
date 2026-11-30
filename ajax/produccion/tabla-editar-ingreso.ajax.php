@@ -31,7 +31,11 @@ class TablaEditarOrdenCorte
 
                 $almacen = ($produccion[$i]["almacen"] == "01") ? "stock01" : "stock05";
 
-                $botones =  "<div class='btn-group'><button type='button' class='btn btn-xs btn-warning btnEditarDetalleIngreso' data-toggle='modal' data-target='#modalEditarDetalleIngreso' codigo= '" . $_GET["codigo"] . "' articulo='" . $produccion[$i]["articulo"] . "' modelo='" . $produccion[$i]["modelo"] . "' nombre='" . $produccion[$i]["nombre"] . "' color='" . $produccion[$i]["color"] . "' talla='" . $produccion[$i]["talla"] . "' cantidad='" . number_format($produccion[$i]["cantidad"], 0) . "' saldo='" . $produccion[$i]["saldo"] . "' sector='" . $sector . "' idcierre='" . $produccion[$i]["idcierre"] . "' almacen='" . $almacen . "'><i class='fa fa-pencil'></i></button><button  type='button' class='btn btn-xs btn-danger btnEliminarDetalleIngreso' codigo= '" . $_GET["codigo"] . "' idDetalle='" . $produccion[$i]["articulo"] . "' cantidad='" . $produccion[$i]["cantidad"] . "'><i class='fa fa-times'></i></button></div> ";
+                $cantNum = (int) round((float) $produccion[$i]["cantidad"]);
+                $saldoNum = (int) round((float) $produccion[$i]["saldo"]);
+                $idCierreNum = (int) $produccion[$i]["idcierre"];
+
+                $botones =  "<div class='btn-group'><button type='button' class='btn btn-xs btn-warning btnEditarDetalleIngreso' data-toggle='modal' data-target='#modalEditarDetalleIngreso' codigo='" . $_GET["codigo"] . "' articulo='" . $produccion[$i]["articulo"] . "' modelo='" . $produccion[$i]["modelo"] . "' nombre='" . htmlspecialchars($produccion[$i]["nombre"], ENT_QUOTES) . "' color='" . $produccion[$i]["color"] . "' talla='" . $produccion[$i]["talla"] . "' cantidad='" . $cantNum . "' saldo='" . $saldoNum . "' sector='" . $sector . "' idcierre='" . $idCierreNum . "' almacen='" . $almacen . "'><i class='fa fa-pencil'></i></button><button type='button' class='btn btn-xs btn-danger btnEliminarDetalleIngreso' codigo='" . $_GET["codigo"] . "' idDetalle='" . $produccion[$i]["articulo"] . "' cantidad='" . $cantNum . "' idcierre='" . $idCierreNum . "'><i class='fa fa-times'></i></button></div> ";
 
                 $datosJson .= '[
                 "' . ($i + 1) . '",
@@ -41,8 +45,8 @@ class TablaEditarOrdenCorte
                 "' . $produccion[$i]["color"] . '",
                 "' . $produccion[$i]["talla"] . '",
                 "' . $produccion[$i]["marca"] . '",
-                "' . number_format($produccion[$i]["cantidad"], 0) . '",
-                "' . $produccion[$i]["saldo"] . '",
+                "' . $cantNum . '",
+                "' . $saldoNum . '",
                 "' . $botones . '"
                 ],';
             }

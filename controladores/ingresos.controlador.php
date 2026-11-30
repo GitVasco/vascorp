@@ -1033,12 +1033,12 @@ class ControladorIngresos
 
         if (isset($_POST["codigo"])) {
 
-            //*Datos
+            //*Datos (sin separador de miles: "1,500" en PHP se castea a 1)
             $codigo     = $_POST["codigo"];
             $articulo   = $_POST["articulo"];
-            $cantidadO  = $_POST["cantidadO"];
-            $cantidad   = $_POST["cantidad"];
-            $saldo      = $_POST["saldo"];
+            $cantidadO  = (float) str_replace(",", "", $_POST["cantidadO"]);
+            $cantidad   = (float) str_replace(",", "", $_POST["cantidad"]);
+            $saldo      = (float) str_replace(",", "", $_POST["saldo"]);
             $sector     = $_POST["sector"];
             $idcierre   = $_POST["idcierre"];
             $almacen   = $_POST["almacen"];
@@ -1048,13 +1048,13 @@ class ControladorIngresos
             $stock = ($cantidadO * -1) + $cantidad;
             $prod = $cantidadO - $cantidad;
 
-            // if ($sector = "externo") {
-            //     $actCierre = ModeloIngresos::mdlactualizarCierre($idcierre, $saldo);
-            // }
+            if ($sector == "externo" && (int) $idcierre > 0) {
+                ModeloIngresos::mdlactualizarCierre($idcierre, $saldo);
+            }
 
             $actStock = ModeloIngresos::mdlactualizarStock($sector, $articulo, $stock, $prod, $almacen);
 
-            $actMov = ModeloIngresos::mdlactualizarMovimiento($codigo, $articulo, $cantidadO, $cantidad);
+            $actMov = ModeloIngresos::mdlactualizarMovimiento($codigo, $articulo, $cantidadO, $cantidad, $idcierre);
 
             if ($actMov == "ok") {
 

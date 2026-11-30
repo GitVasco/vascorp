@@ -5,6 +5,7 @@ require_once '../controladores/produccion.controlador.php';
 require_once '../modelos/produccion.modelo.php';
 require_once '../controladores/cierres.controlador.php';
 require_once '../modelos/cierres.modelo.php';
+require_once '../modelos/articulos.modelo.php';
 
 class AjaxIngresos
 {
@@ -28,36 +29,46 @@ class AjaxIngresos
 	public $documento;
 	public $articulo;
 	public $cantidad;
+	public $idcierre;
 	public function ajaxEliminarIngreso()
 	{
 		$documento = $this->documento;
 		$articulo = $this->articulo;
-		$cantidad = $this->cantidad;
+		$idcierre = isset($this->idcierre) ? $this->idcierre : null;
 
-		$respuesta = ModeloProduccion::mdlVerIngresos($documento, $articulo);
+		$respuesta = ModeloProduccion::mdlVerIngresos($documento, $articulo, $idcierre);
 
-		if ($respuesta["idcierre"] != "0") {
+		if (!$respuesta || empty($respuesta["articulo"])) {
+			echo json_encode("error");
+			return;
+		}
 
-			$cierre = ModeloCierres::mdlVerDetalleCierres($respuesta["idcierre"]);
+		// Cantidad real del movimiento en BD (evita atributos mal formateados / desfase)
+		$cantidad = (float) $respuesta["cantidad"];
+		$idcierreMov = (int) $respuesta["idcierre"];
 
-			$nuevoSaldo = $cierre["cantidad"] + $respuesta["cantidad"];
+		if ($idcierreMov > 0) {
 
-			$udpCierre = ModeloIngresos::mdlactualizarCierre($respuesta["idcierre"], $nuevoSaldo);
+			// Devolver al cierre de forma aditiva (igual que al eliminar el ingreso completo)
+			ModeloArticulos::mdlRecuperarUnCierre(
+				"cierres_detallejf",
+				"cantidad",
+				$cantidad,
+				$idcierreMov
+			);
 
 			$stock = $cantidad * -1;
+			ModeloIngresos::mdlactualizarStock("externo", $articulo, $stock, $cantidad, "stock01");
 
-			$actStock = ModeloIngresos::mdlactualizarStock("externo", $articulo, $stock, $cantidad, "stock01");
-
-			$eliminar = ModeloIngresos::mdlEliminarMovimiento($documento, $articulo, $cantidad);
+			$eliminar = ModeloIngresos::mdlEliminarMovimiento($documento, $articulo, $cantidad, $idcierreMov);
 
 			echo json_encode($eliminar);
 		} else {
 
 			$stock = $cantidad * -1;
+			ModeloIngresos::mdlactualizarStock("interno", $articulo, $stock, $cantidad, "stock01");
 
-			$actStock = ModeloIngresos::mdlactualizarStock("interno", $articulo, $stock, $cantidad, "stock01");
-
-			$eliminar = ModeloIngresos::mdlEliminarMovimiento($documento, $articulo, $cantidad);
+			$eliminar = ModeloIngresos::mdlEliminarMovimiento($documento, $articulo, $cantidad, 0);
 
 			echo json_encode($eliminar);
 		}
@@ -103,6 +114,7 @@ if (isset($_POST["documento"]) && isset($_POST["articulo"]) && isset($_POST["can
 	$detalleIngreso->documento = $_POST["documento"];
 	$detalleIngreso->articulo = $_POST["articulo"];
 	$detalleIngreso->cantidad = $_POST["cantidad"];
+	$detalleIngreso->idcierre = isset($_POST["idcierre"]) ? $_POST["idcierre"] : null;
 	$detalleIngreso->ajaxEliminarIngreso();
 }
 
