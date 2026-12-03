@@ -110,6 +110,13 @@ switch ($accion) {
         $r = ControladorExportacion::ctrEnviar(isset($_POST["id"]) ? (int) $_POST["id"] : 0);
         expEmiJson($r, !empty($r["ok"]) ? 200 : 400);
 
+    case "eliminar":
+        if (!$esPost) {
+            expEmiJson(array("ok" => false, "msg" => "Método no permitido."), 405);
+        }
+        $r = ControladorExportacion::ctrEliminar(isset($_POST["id"]) ? (int) $_POST["id"] : 0);
+        expEmiJson($r, !empty($r["ok"]) ? 200 : 400);
+
     default:
         expEmiJson(array("ok" => false, "msg" => "Acción no válida."), 400);
 }

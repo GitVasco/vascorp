@@ -353,6 +353,57 @@ class ModeloExportacion
         return $stmt->execute();
     }
 
+    /** Borra el registro de exportación (la venta asociada se elimina aparte, como en el listado normal). */
+    public static function mdlEliminarFactura($id)
+    {
+        $stmt = Conexion::conectar()->prepare("DELETE FROM exp_facturajf WHERE id = :id");
+        $stmt->bindValue(":id", (int) $id, PDO::PARAM_INT);
+        return $stmt->execute() && $stmt->rowCount() > 0;
+    }
+
+    /**
+     * Devuelve el pedido de FACTURADOS a APROBADO para que se pueda emitir de nuevo.
+     * Solo toca pedidos que siguen FACTURADOS; devuelve cuántas filas cambió.
+     */
+    public static function mdlRegresarPedidoAprobado($pedido)
+    {
+        $n = 0;
+        foreach (array("temporaljf", "temporaljf_bkp") as $tabla) {
+            $existe = Conexion::conectar()->query("SHOW TABLES LIKE '" . $tabla . "'");
+            if (!$existe || !$existe->fetchColumn()) {
+                continue;
+            }
+            $stmt = Conexion::conectar()->prepare(
+                "UPDATE " . $tabla . " SET estado = 'APROBADO' WHERE codigo = :p AND estado = 'FACTURADOS'"
+            );
+            $stmt->bindValue(":p", $pedido, PDO::PARAM_STR);
+            if ($stmt->execute()) {
+                $n += $stmt->rowCount();
+            }
+        }
+        return $n;
+    }
+
+    /**
+     * Regresa el correlativo solo si este documento es el último asignado de su serie
+     * (talonario igual al número del documento): lo deja en número - 1 para reutilizarlo.
+     * Si el talonario ya estaba regresado o ya se emitió otro documento, no lo toca.
+     */
+    public static function mdlRegresarCorrelativoSiEsUltimo($documento)
+    {
+        $documento = strtoupper(trim((string) $documento));
+        if (!preg_match('/^([A-Z]{2}\d{2})(\d{8})$/', $documento, $m)) {
+            return false;
+        }
+        $stmt = Conexion::conectar()->prepare(
+            "UPDATE talonariosjf SET facturas = facturas - 1
+             WHERE TRIM(serie_factura) = :s AND COALESCE(facturas, 0) = :n"
+        );
+        $stmt->bindValue(":s", $m[1], PDO::PARAM_STR);
+        $stmt->bindValue(":n", (int) $m[2], PDO::PARAM_INT);
+        return $stmt->execute() && $stmt->rowCount() > 0;
+    }
+
     /** Solo actualiza pais_iso del cliente (NULL = Perú). */
     public static function mdlGuardarPaisCliente($codigo, $paisIso)
     {

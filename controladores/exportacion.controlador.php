@@ -484,6 +484,61 @@ class ControladorExportacion
         return array("ok" => true, "documento" => $f["documento"], "archivo" => $csv["nombre"], "avisos" => $csv["avisos"]);
     }
 
+    /**
+     * Elimina una factura de exportación que no debió emitirse (aún no enviada a eFact).
+     * Hace lo mismo que anular + eliminar en el listado normal de facturas y además limpia
+     * lo propio de este módulo: borra el registro de exp_facturajf, regresa el pedido a
+     * APROBADO y regresa el correlativo si este documento era el último de la serie.
+     * Si la venta ya se anuló/eliminó desde Facturas, esos pasos quedan sin efecto y
+     * solo se completa lo que falta. Todo en una transacción.
+     */
+    public static function ctrEliminar($id)
+    {
+        $f = ModeloExportacion::mdlFactura((int) $id);
+        if (!$f) {
+            return array("ok" => false, "msg" => "Factura no encontrada.");
+        }
+        if ($f["estado"] === "ENVIADO") {
+            return array("ok" => false, "msg" => "La factura " . $f["documento"] . " ya se envió a eFact; no se puede eliminar desde aquí. Debe darse de baja por el portal de eFact / SUNAT.");
+        }
+
+        $documento = $f["documento"];
+        $pdo = Conexion::conectar();
+        try {
+            $pdo->beginTransaction();
+
+            // Igual que ctrAnularDocumento + ctrEliminarDocumento (sin efecto si ya se hizo allá)
+            if (ModeloFacturacion::mdlRegresarStock($f["tipo"], $documento) !== "ok"
+                || ModeloFacturacion::mdlEliminarDetalle($f["tipo"], $documento) !== "ok"
+                || ModeloFacturacion::mdlEliminarCta("01", $documento) !== "ok"
+                || ModeloFacturacion::mdlEliminarDocumento($f["tipo"], $documento) !== "ok") {
+                throw new Exception("No se pudo eliminar la venta " . $documento . ". No se borró nada.");
+            }
+
+            $correlativo = ModeloExportacion::mdlRegresarCorrelativoSiEsUltimo($documento);
+            $pedido = ModeloExportacion::mdlRegresarPedidoAprobado($f["pedido"]) > 0;
+
+            if (!ModeloExportacion::mdlEliminarFactura((int) $id)) {
+                throw new Exception("No se pudo borrar el registro de Comprobantes especiales. No se borró nada.");
+            }
+
+            $pdo->commit();
+        } catch (Exception $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            return array("ok" => false, "msg" => $e->getMessage());
+        }
+
+        return array(
+            "ok" => true,
+            "documento" => $documento,
+            "pedido" => $f["pedido"],
+            "pedido_regresado" => $pedido,
+            "correlativo_regresado" => $correlativo,
+        );
+    }
+
     /** Editar precio de lista: mismo permiso que Maestros → Modelos (ficha_modelos → precios). */
     public static function puedeEditarPrecios()
     {

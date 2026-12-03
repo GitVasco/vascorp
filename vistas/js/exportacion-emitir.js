@@ -65,7 +65,8 @@ $(function () {
                     "<button class='btn btn-xs btn-default expVer' data-id='" + esc(r.id) + "' title='Ver archivo para eFact'><i class='fa fa-file-text-o'></i></button>" +
                     "<a class='btn btn-xs btn-default' target='_blank' href='" + esc(urlImpresion(r.documento)) + "' title='Imprimir'><i class='fa fa-print'></i></a>";
                 if (r.estado !== "ENVIADO") {
-                    h += "<button class='btn btn-xs btn-success expEnviar' data-id='" + esc(r.id) + "' data-doc='" + esc(r.documento) + "' title='Enviar a eFact'><i class='fa fa-paper-plane'></i> Enviar</button>";
+                    h += "<button class='btn btn-xs btn-success expEnviar' data-id='" + esc(r.id) + "' data-doc='" + esc(r.documento) + "' title='Enviar a eFact'><i class='fa fa-paper-plane'></i> Enviar</button>" +
+                        "<button class='btn btn-xs btn-danger expEliminar' data-id='" + esc(r.id) + "' data-doc='" + esc(r.documento) + "' data-pedido='" + esc(r.pedido) + "' title='Eliminar (no debió emitirse)'><i class='fa fa-trash'></i></button>";
                 }
                 return h + "</div>";
             } }
@@ -134,6 +135,32 @@ $(function () {
                 .done(function (r) {
                     var av = r.avisos && r.avisos.length ? " Avisos: " + r.avisos.join(" ") : "";
                     swal("Enviado", "Archivo " + r.archivo + " en la carpeta de eFact." + av, "success");
+                    cargar();
+                })
+                .fail(function (x) { $b.prop("disabled", false); ajaxErr(x); });
+        });
+    });
+
+    $("#expTablaEmitidas").on("click", ".expEliminar", function () {
+        var $b = $(this), id = $b.attr("data-id"), doc = $b.attr("data-doc"), pedido = $b.attr("data-pedido");
+        swal({
+            type: "warning",
+            title: "¿Eliminar " + doc + "?",
+            text: "Se elimina la factura (también de Facturas, con retorno de stock y cuenta corriente si aún estuviera), " +
+                "el pedido " + pedido + " regresa a APROBADO y el correlativo se regresa si era el último de la serie. No se puede deshacer.",
+            showCancelButton: true,
+            confirmButtonColor: "#d33",
+            confirmButtonText: "Sí, eliminar",
+            cancelButtonText: "Cancelar"
+        }).then(function (res) {
+            if (!res || !res.value) return;
+            $b.prop("disabled", true);
+            $.post(URL, { accion: "eliminar", id: id }, null, "json")
+                .done(function (r) {
+                    var av = [];
+                    av.push(r.pedido_regresado ? "Pedido " + r.pedido + " de vuelta en APROBADO." : "El pedido " + r.pedido + " ya no estaba FACTURADOS.");
+                    av.push(r.correlativo_regresado ? "Correlativo regresado: el número se puede reutilizar." : "El correlativo ya estaba regresado o no era el último; no se tocó.");
+                    swal("Eliminada", doc + " eliminada. " + av.join(" "), "success");
                     cargar();
                 })
                 .fail(function (x) { $b.prop("disabled", false); ajaxErr(x); });

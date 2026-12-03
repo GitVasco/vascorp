@@ -33,6 +33,7 @@
     </table>
     <p class="text-muted" style="font-size:12px;margin:8px 0 0">
         <b>Enviar</b> deja el archivo de exportación en la carpeta de eFact. El tipo de cambio se guarda también en la venta: escríbalo y pulse Enter, o use <i class="fa fa-refresh"></i> para traer el del día de emisión (totales o API).
+        <br>Si una factura <b>no debió emitirse</b> y aún no se envió a eFact, elimínela con <i class="fa fa-trash text-red"></i>: se borra también de Facturas, el pedido regresa a APROBADO y el correlativo se regresa si era el último de la serie. Las ya enviadas no se pueden eliminar desde aquí.
     </p>
 
     <div class="modal fade" id="expModalArchivo" tabindex="-1" role="dialog">
