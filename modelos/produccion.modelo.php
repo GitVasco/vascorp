@@ -116,6 +116,7 @@ class ModeloProduccion
                                                 quincena,
                                                 inicio,
                                                 fin,
+                                                pago_todo,
                                                 usuario
                                             ) 
                                             VALUES
@@ -125,6 +126,7 @@ class ModeloProduccion
                                                 :quincena,
                                                 :inicio,
                                                 :fin,
+                                                1,
                                                 :usuario
                                                 )");
 
@@ -1023,26 +1025,87 @@ class ModeloProduccion
     return array(12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 1);
   }
 
-  static private function sqlFromWherePagosTrusas($sector)
+  /*
+   * $pagoTodo = false → histórico (excluye BRASIER/SEAMLESS salvo 10411-10413)
+   * $pagoTodo = true  → paga toda la producción del periodo (sin filtro de tipo)
+   */
+  static private function sqlFromWherePagosTrusas($sector, $pagoTodo = false)
   {
     $sql = "FROM entallerjf et
-              INNER JOIN trabajadorjf t ON et.trabajador = t.cod_tra AND t.cod_tip_tra IN (1, 2)
+              INNER JOIN trabajadorjf t ON et.trabajador = t.cod_tra AND t.cod_tip_tra IN (1, 2)";
+
+    if (!$pagoTodo) {
+      $sql .= "
               LEFT JOIN (
                 SELECT DISTINCT a.articulo
                 FROM articulojf a
                 INNER JOIN modelojf m ON a.modelo = m.modelo
                 WHERE m.tipo IN ('BRASIER', 'SEAMLESS')
-                  AND m.modelo NOT IN ('10411', '10412', '10413') -- seamless que sí se paga
-              ) ex ON ex.articulo = et.articulo
+                  AND m.modelo NOT IN ('10411', '10412', '10413')
+              ) ex ON ex.articulo = et.articulo";
+    }
+
+    $sql .= "
             WHERE et.fecha_terminado >= :inicio
-              AND et.fecha_terminado < DATE_ADD(:fin, INTERVAL 1 DAY)
+              AND et.fecha_terminado < DATE_ADD(:fin, INTERVAL 1 DAY)";
+
+    if (!$pagoTodo) {
+      $sql .= "
               AND ex.articulo IS NULL";
+    }
 
     if ($sector != "null" && $sector !== null && $sector !== '') {
       $sql .= " AND t.sector = '" . addslashes($sector) . "'";
     }
 
     return $sql;
+  }
+
+  static public function mdlObtenerPagoTodoQuincena($id)
+  {
+    $id = (int) $id;
+    if ($id <= 0) {
+      return 0;
+    }
+    try {
+      $stmt = Conexion::conectar()->prepare(
+        "SELECT IFNULL(pago_todo, 0) AS pago_todo FROM quincenasjf WHERE id = :id LIMIT 1"
+      );
+      $stmt->bindParam(":id", $id, PDO::PARAM_INT);
+      $stmt->execute();
+      $row = $stmt->fetch(PDO::FETCH_ASSOC);
+      return $row ? (int) $row["pago_todo"] : 0;
+    } catch (Exception $e) {
+      /* Columna aún no migrada → modo histórico */
+      return 0;
+    }
+  }
+
+  static public function mdlActualizarPagoTodoQuincena($id, $pagoTodo)
+  {
+    $id = (int) $id;
+    $pagoTodo = ((int) $pagoTodo) ? 1 : 0;
+    if ($id <= 0) {
+      return "error";
+    }
+    try {
+      $stmt = Conexion::conectar()->prepare(
+        "UPDATE quincenasjf SET pago_todo = :pago_todo WHERE id = :id"
+      );
+      $stmt->bindParam(":pago_todo", $pagoTodo, PDO::PARAM_INT);
+      $stmt->bindParam(":id", $id, PDO::PARAM_INT);
+      if ($stmt->execute()) {
+        return "ok";
+      }
+    } catch (Exception $e) {
+      return "error";
+    }
+    return "error";
+  }
+
+  static private function normalizarPagoTodoFlag($pagoTodo)
+  {
+    return ($pagoTodo === true || $pagoTodo === 1 || $pagoTodo === "1");
   }
 
   static private function pivotFilasPagosQuincena($filasDia, $nquincena)
@@ -1090,12 +1153,14 @@ class ModeloProduccion
 	*/
   static public function mdlMostrarPagos($inicio, $fin, $nquincena, $id, $sector)
   {
+    $pagoTodo = self::normalizarPagoTodoFlag(self::mdlObtenerPagoTodoQuincena($id));
+
     $sql = "SELECT 
               et.trabajador,
               CONCAT(t.nom_tra, ' ', t.ape_pat_tra) AS nom_tra,
               DAY(et.fecha_terminado) AS dia,
               SUM(et.total_precio) AS monto
-            " . self::sqlFromWherePagosTrusas($sector) . "
+            " . self::sqlFromWherePagosTrusas($sector, $pagoTodo) . "
             GROUP BY et.trabajador, t.nom_tra, t.ape_pat_tra, DAY(et.fecha_terminado)";
 
     $stmt = Conexion::conectar()->prepare($sql);
@@ -1111,13 +1176,20 @@ class ModeloProduccion
   /*
    * Total S/ de una quincena (misma columna Total de /pagos: solo producción, sin bono).
    * Retorna mapa [cod_tra => total].
+   * $pagoTodo: null = resolver por fechas de quincena; true/false fuerza el modo.
    */
-  static public function mdlPromedioDiarioPagoQuincena($inicio, $fin, $sector = null)
+  static public function mdlPromedioDiarioPagoQuincena($inicio, $fin, $sector = null, $pagoTodo = null)
   {
+    if ($pagoTodo === null) {
+      $pagoTodo = self::mdlResolverPagoTodoPorFechas($inicio, $fin);
+    } else {
+      $pagoTodo = self::normalizarPagoTodoFlag($pagoTodo);
+    }
+
     $sql = "SELECT
               et.trabajador AS cod_tra,
               ROUND(SUM(et.total_precio), 2) AS produccion
-            " . self::sqlFromWherePagosTrusas($sector) . "
+            " . self::sqlFromWherePagosTrusas($sector, $pagoTodo) . "
             GROUP BY et.trabajador
             HAVING SUM(et.total_precio) > 0";
 
@@ -1137,6 +1209,161 @@ class ModeloProduccion
     }
 
     return $map;
+  }
+
+  static public function mdlResolverPagoTodoPorFechas($inicio, $fin)
+  {
+    try {
+      $stmt = Conexion::conectar()->prepare(
+        "SELECT IFNULL(pago_todo, 0) AS pago_todo
+         FROM quincenasjf
+         WHERE inicio = :inicio AND fin = :fin
+         ORDER BY id DESC
+         LIMIT 1"
+      );
+      $stmt->bindParam(":inicio", $inicio, PDO::PARAM_STR);
+      $stmt->bindParam(":fin", $fin, PDO::PARAM_STR);
+      $stmt->execute();
+      $row = $stmt->fetch(PDO::FETCH_ASSOC);
+      return $row ? self::normalizarPagoTodoFlag($row["pago_todo"]) : false;
+    } catch (Exception $e) {
+      return false;
+    }
+  }
+
+  /*
+   * Compara modo histórico vs pagar todo (para el modal de diferencia).
+   */
+  static public function mdlDiferenciaPagosModos($inicio, $fin, $sector = null)
+  {
+    $mapHist = self::mdlPromedioDiarioPagoQuincena($inicio, $fin, $sector, false);
+    $mapTodo = self::mdlPromedioDiarioPagoQuincena($inicio, $fin, $sector, true);
+
+    $nombres = array();
+    $cods = array_unique(array_merge(array_keys($mapHist), array_keys($mapTodo)));
+    if (count($cods) > 0) {
+      $placeholders = implode(",", array_fill(0, count($cods), "?"));
+      $stmtN = Conexion::conectar()->prepare(
+        "SELECT cod_tra, CONCAT(nom_tra, ' ', ape_pat_tra) AS nom_tra
+         FROM trabajadorjf
+         WHERE cod_tra IN ($placeholders)"
+      );
+      foreach (array_values($cods) as $i => $cod) {
+        $stmtN->bindValue($i + 1, $cod, PDO::PARAM_INT);
+      }
+      $stmtN->execute();
+      foreach ($stmtN->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $nombres[(int) $r["cod_tra"]] = $r["nom_tra"];
+      }
+    }
+
+    $trabajadores = array();
+    $totalHist = 0;
+    $totalTodo = 0;
+    $bonoHist = 0;
+    $bonoTodo = 0;
+    $afectados = 0;
+
+    foreach ($cods as $cod) {
+      $h = isset($mapHist[$cod]) ? round((float) $mapHist[$cod], 2) : 0;
+      $t = isset($mapTodo[$cod]) ? round((float) $mapTodo[$cod], 2) : 0;
+      $delta = round($t - $h, 2);
+      $bh = self::mdlCalcularBonoTrusasProduccion($h);
+      $bt = self::mdlCalcularBonoTrusasProduccion($t);
+      $totalHist += $h;
+      $totalTodo += $t;
+      $bonoHist += $bh;
+      $bonoTodo += $bt;
+      if (abs($delta) < 0.005) {
+        continue;
+      }
+      $afectados++;
+      $trabajadores[] = array(
+        "trabajador" => $cod,
+        "nom_tra" => isset($nombres[$cod]) ? $nombres[$cod] : "",
+        "historico" => $h,
+        "todo" => $t,
+        "delta" => $delta,
+        "bono_historico" => $bh,
+        "bono_todo" => $bt,
+      );
+    }
+
+    usort($trabajadores, function ($a, $b) {
+      if ($a["delta"] == $b["delta"]) {
+        return 0;
+      }
+      return ($a["delta"] < $b["delta"]) ? 1 : -1;
+    });
+
+    $detalle = self::mdlDetalleProduccionExcluidaPorTipo($inicio, $fin, $sector);
+
+    return array(
+      "resumen" => array(
+        "total_historico" => round($totalHist, 2),
+        "total_todo" => round($totalTodo, 2),
+        "delta" => round($totalTodo - $totalHist, 2),
+        "bono_historico" => round($bonoHist, 2),
+        "bono_todo" => round($bonoTodo, 2),
+        "delta_bono" => round($bonoTodo - $bonoHist, 2),
+        "trabajadores_afectados" => $afectados,
+        "monto_excluido" => round(self::sumarCampoFilas($detalle, "monto"), 2),
+      ),
+      "trabajadores" => $trabajadores,
+      "detalle_excluido" => $detalle,
+    );
+  }
+
+  static private function sumarCampoFilas($filas, $campo)
+  {
+    $sum = 0;
+    foreach ($filas as $f) {
+      if (isset($f[$campo])) {
+        $sum += (float) $f[$campo];
+      }
+    }
+    return $sum;
+  }
+
+  /*
+   * Producción que el modo histórico deja fuera (BRASIER/SEAMLESS salvo excepciones).
+   */
+  static public function mdlDetalleProduccionExcluidaPorTipo($inicio, $fin, $sector = null)
+  {
+    $sql = "SELECT
+              et.trabajador,
+              CONCAT(t.nom_tra, ' ', t.ape_pat_tra) AS nom_tra,
+              IFNULL(m.tipo, '') AS tipo,
+              IFNULL(m.modelo, '') AS modelo,
+              IFNULL(a.nombre, et.articulo) AS articulo,
+              IFNULL(o.nombre, et.cod_operacion) AS operacion,
+              ROUND(SUM(et.cantidad), 2) AS cantidad,
+              ROUND(SUM(et.total_precio), 2) AS monto
+            FROM entallerjf et
+              INNER JOIN trabajadorjf t ON et.trabajador = t.cod_tra AND t.cod_tip_tra IN (1, 2)
+              INNER JOIN articulojf a ON a.articulo = et.articulo
+              INNER JOIN modelojf m ON a.modelo = m.modelo
+                AND m.tipo IN ('BRASIER', 'SEAMLESS')
+                AND m.modelo NOT IN ('10411', '10412', '10413')
+              LEFT JOIN operacionesjf o ON o.codigo = et.cod_operacion
+            WHERE et.fecha_terminado >= :inicio
+              AND et.fecha_terminado < DATE_ADD(:fin, INTERVAL 1 DAY)
+              AND IFNULL(et.total_precio, 0) <> 0";
+
+    if ($sector != "null" && $sector !== null && $sector !== '') {
+      $sql .= " AND t.sector = '" . addslashes($sector) . "'";
+    }
+
+    $sql .= "
+            GROUP BY et.trabajador, t.nom_tra, t.ape_pat_tra, m.tipo, m.modelo, a.nombre, et.articulo, o.nombre, et.cod_operacion
+            HAVING SUM(et.total_precio) <> 0
+            ORDER BY monto DESC, et.trabajador";
+
+    $stmt = Conexion::conectar()->prepare($sql);
+    $stmt->bindParam(":inicio", $inicio, PDO::PARAM_STR);
+    $stmt->bindParam(":fin", $fin, PDO::PARAM_STR);
+    $stmt->execute();
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
   }
 
   /* 
@@ -2215,7 +2442,9 @@ class ModeloProduccion
 
   static public function mdlRptPagosTrusasProduccionQuincena($id)
   {
-    $stmt = Conexion::conectar()->prepare("SELECT inicio, fin FROM quincenasjf WHERE id = :id LIMIT 1");
+    $stmt = Conexion::conectar()->prepare(
+      "SELECT inicio, fin, IFNULL(pago_todo, 0) AS pago_todo FROM quincenasjf WHERE id = :id LIMIT 1"
+    );
     $stmt->bindParam(":id", $id, PDO::PARAM_INT);
     $stmt->execute();
     return $stmt->fetch(PDO::FETCH_ASSOC);
@@ -2248,8 +2477,14 @@ class ModeloProduccion
     return $stmt->fetch(PDO::FETCH_ASSOC);
   }
 
-  static public function mdlRptPagosTrusasProduccionDetalle($inicio, $fin, $sector = null)
+  static public function mdlRptPagosTrusasProduccionDetalle($inicio, $fin, $sector = null, $pagoTodo = null)
   {
+    if ($pagoTodo === null) {
+      $pagoTodo = self::mdlResolverPagoTodoPorFechas($inicio, $fin);
+    } else {
+      $pagoTodo = self::normalizarPagoTodoFlag($pagoTodo);
+    }
+
     $sql = "SELECT 
 	et.trabajador AS id_trabajador,
 	CONCAT(
@@ -2261,7 +2496,7 @@ class ModeloProduccion
 	t.nro_doc_tra AS dni,
 	COUNT(DISTINCT DATE(et.fecha_terminado)) AS dias,
 	ROUND(SUM(et.total_precio), 2) AS produccion
-  " . self::sqlFromWherePagosTrusas($sector) . "
+  " . self::sqlFromWherePagosTrusas($sector, $pagoTodo) . "
   GROUP BY et.trabajador
   HAVING SUM(et.total_precio) > 0
   ORDER BY produccion DESC";
@@ -2286,7 +2521,7 @@ class ModeloProduccion
   REPORTE EXCEL: detalle de producción por trabajador (día a día)
   =============================================*/
 
-  static public function mdlRptDetalleProduccionTrabajadorInfo($inicio, $fin, $trabajador)
+  static public function mdlRptDetalleProduccionTrabajadorInfo($inicio, $fin, $trabajador, $pagoTodo = null)
   {
     $stmt = Conexion::conectar()->prepare("SELECT 
         CONCAT(t.nom_tra, ' ', t.ape_pat_tra, ' ', t.ape_mat_tra) AS nombre,
@@ -2304,7 +2539,7 @@ class ModeloProduccion
       return null;
     }
 
-    $detalle = self::mdlRptDetalleProduccionTrabajadorDetalle($inicio, $fin, $trabajador);
+    $detalle = self::mdlRptDetalleProduccionTrabajadorDetalle($inicio, $fin, $trabajador, $pagoTodo);
     $prod = 0;
     foreach ($detalle as $fila) {
       $prod += (float) $fila['soles'];
@@ -2319,8 +2554,14 @@ class ModeloProduccion
     return $row;
   }
 
-  static public function mdlRptDetalleProduccionTrabajadorDetalle($inicio, $fin, $trabajador)
+  static public function mdlRptDetalleProduccionTrabajadorDetalle($inicio, $fin, $trabajador, $pagoTodo = null)
   {
+    if ($pagoTodo === null) {
+      $pagoTodoFlag = self::mdlResolverPagoTodoPorFechas($inicio, $fin) ? 1 : 0;
+    } else {
+      $pagoTodoFlag = self::normalizarPagoTodoFlag($pagoTodo) ? 1 : 0;
+    }
+
     $sql = "SELECT 
         mes_tbl.descripcion AS mes,
         DAY(et.fecha_terminado) AS dd,
@@ -2354,10 +2595,14 @@ class ModeloProduccion
         FROM meses
         WHERE ano = '2020'
       ) mes_tbl ON MONTH(et.fecha_terminado) = mes_tbl.codigo
-      WHERE (COALESCE(modj.tipo, '') NOT IN ('BRASIER', 'SEAMLESS') OR modj.modelo IN ('10411', '10412', '10413'))
-        AND et.fecha_terminado >= :inicio
+      WHERE et.fecha_terminado >= :inicio
         AND et.fecha_terminado < DATE_ADD(:fin, INTERVAL 1 DAY)
         AND et.trabajador = :trabajador
+        AND (
+          :pago_todo = 1
+          OR COALESCE(modj.tipo, '') NOT IN ('BRASIER', 'SEAMLESS')
+          OR modj.modelo IN ('10411', '10412', '10413')
+        )
       GROUP BY MONTH(et.fecha_terminado),
         DAY(et.fecha_terminado),
         et.trabajador,
@@ -2380,15 +2625,22 @@ class ModeloProduccion
     $stmt->bindParam(":inicio", $inicio, PDO::PARAM_STR);
     $stmt->bindParam(":fin", $fin, PDO::PARAM_STR);
     $stmt->bindParam(":trabajador", $trabajador, PDO::PARAM_STR);
+    $stmt->bindParam(":pago_todo", $pagoTodoFlag, PDO::PARAM_INT);
     $stmt->execute();
 
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
   }
 
-  static public function mdlRptDetalleProduccionTrabajadoresIds($inicio, $fin, $sector = null)
+  static public function mdlRptDetalleProduccionTrabajadoresIds($inicio, $fin, $sector = null, $pagoTodo = null)
   {
+    if ($pagoTodo === null) {
+      $pagoTodo = self::mdlResolverPagoTodoPorFechas($inicio, $fin);
+    } else {
+      $pagoTodo = self::normalizarPagoTodoFlag($pagoTodo);
+    }
+
     $sql = "SELECT DISTINCT et.trabajador AS cod_trab
-      " . self::sqlFromWherePagosTrusas($sector) . "
+      " . self::sqlFromWherePagosTrusas($sector, $pagoTodo) . "
       ORDER BY et.trabajador";
 
     $stmt = Conexion::conectar()->prepare($sql);

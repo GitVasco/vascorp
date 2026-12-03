@@ -28,6 +28,7 @@ CREATE TABLE `quincenasjf` (
   `quincena` int(11) DEFAULT NULL,
   `inicio` date DEFAULT NULL,
   `fin` date DEFAULT NULL,
+  `pago_todo` tinyint(1) NOT NULL DEFAULT 1 COMMENT '0=filtro tipo prenda (histórico); 1=pagar todo lo producido',
   `usuario` int(11) DEFAULT NULL,
   `fecha_creacion` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)

@@ -19,10 +19,14 @@ if (!$quincenaRow) {
     header('HTTP/1.1 400 Bad Request');
     die('Quincena no encontrada.');
 }
+$pagoTodo = !empty($quincenaRow['pago_todo']) ? 1 : 0;
 $tsI = strtotime($quincenaRow['inicio']);
 $tsF = strtotime($quincenaRow['fin']);
 $tituloHoja = 'Pagos ' . date('Y', $tsI) . '-' . date('n', $tsI) . '-' . date('j', $tsI) . ' Al ' . date('Y', $tsF) . '-' . date('n', $tsF) . '-' . date('j', $tsF);
 $nombreArchivoXls = 'Pagos Trusas por monto ' . date('Y', $tsI) . '-' . date('n', $tsI) . '-' . date('j', $tsI) . ' Al ' . date('Y', $tsF) . '-' . date('n', $tsF) . '-' . date('j', $tsF);
+if ($pagoTodo) {
+    $nombreArchivoXls .= ' (todo)';
+}
 
 $fecha = date('d/m/Y');
 
@@ -363,7 +367,12 @@ $fila = 4;
 $objPHPExcel->getActiveSheet()->SetCellValue("B$fila", "ÁREA:");
 $objPHPExcel->getActiveSheet()->setSharedStyle($texto_2, "B$fila");
 
-$objPHPExcel->getActiveSheet()->SetCellValue("D$fila", "TRUSAS — PAGO POR MONTO PRODUCIDO (S/.)");
+$objPHPExcel->getActiveSheet()->SetCellValue(
+    "D$fila",
+    $pagoTodo
+        ? "PAGO POR MONTO PRODUCIDO (S/.) — TODA LA PRODUCCIÓN"
+        : "TRUSAS — PAGO POR MONTO PRODUCIDO (S/.) — MODO HISTÓRICO"
+);
 $objPHPExcel->getActiveSheet()->setSharedStyle($texto_2, "D$fila");
 
 $objPHPExcel->getActiveSheet()->SetCellValue("I$fila", "FECHA");
@@ -446,7 +455,7 @@ $objPHPExcel->getActiveSheet()->getStyle("J$fila")->getAlignment()->setHorizonta
 $objPHPExcel->getActiveSheet()->getStyle("J$fila")->getAlignment()->setVertical(PHPExcel_Style_Alignment::VERTICAL_CENTER);
 $objPHPExcel->getActiveSheet()->getStyle("J$fila")->getAlignment()->setWrapText(true);
 
-$filasDetalle = ControladorProduccion::ctrRptPagosTrusasProduccionDetalle($inicio, $fin, $sector);
+$filasDetalle = ControladorProduccion::ctrRptPagosTrusasProduccionDetalle($inicio, $fin, $sector, $pagoTodo);
 
 $sumProduccion = 0;
 $sumBonos = 0;

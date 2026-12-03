@@ -148,6 +148,21 @@ class ControladorProduccion
         return $respuesta;
     }
 
+    static public function ctrObtenerPagoTodoQuincena($id)
+    {
+        return ModeloProduccion::mdlObtenerPagoTodoQuincena($id);
+    }
+
+    static public function ctrActualizarPagoTodoQuincena($id, $pagoTodo)
+    {
+        return ModeloProduccion::mdlActualizarPagoTodoQuincena($id, $pagoTodo);
+    }
+
+    static public function ctrDiferenciaPagosModos($inicio, $fin, $sector = null)
+    {
+        return ModeloProduccion::mdlDiferenciaPagosModos($inicio, $fin, $sector);
+    }
+
     /* 
 	* BORRAR ARTICULO
 	*/
@@ -471,23 +486,23 @@ class ControladorProduccion
         return ModeloProduccion::mdlRptPagosTrusasProduccionCabecera($inicio, $fin);
     }
 
-    static public function ctrRptPagosTrusasProduccionDetalle($inicio, $fin, $sector = null)
+    static public function ctrRptPagosTrusasProduccionDetalle($inicio, $fin, $sector = null, $pagoTodo = null)
     {
-        return ModeloProduccion::mdlRptPagosTrusasProduccionDetalle($inicio, $fin, $sector);
+        return ModeloProduccion::mdlRptPagosTrusasProduccionDetalle($inicio, $fin, $sector, $pagoTodo);
     }
 
-    static public function ctrRptDetalleProduccionTrabajadorInfo($inicio, $fin, $trabajador)
+    static public function ctrRptDetalleProduccionTrabajadorInfo($inicio, $fin, $trabajador, $pagoTodo = null)
     {
-        return ModeloProduccion::mdlRptDetalleProduccionTrabajadorInfo($inicio, $fin, $trabajador);
+        return ModeloProduccion::mdlRptDetalleProduccionTrabajadorInfo($inicio, $fin, $trabajador, $pagoTodo);
     }
 
-    static public function ctrRptDetalleProduccionTrabajadorDetalle($inicio, $fin, $trabajador)
+    static public function ctrRptDetalleProduccionTrabajadorDetalle($inicio, $fin, $trabajador, $pagoTodo = null)
     {
-        return ModeloProduccion::mdlRptDetalleProduccionTrabajadorDetalle($inicio, $fin, $trabajador);
+        return ModeloProduccion::mdlRptDetalleProduccionTrabajadorDetalle($inicio, $fin, $trabajador, $pagoTodo);
     }
 
-    static public function ctrRptDetalleProduccionTrabajadoresIds($inicio, $fin, $sector = null)
+    static public function ctrRptDetalleProduccionTrabajadoresIds($inicio, $fin, $sector = null, $pagoTodo = null)
     {
-        return ModeloProduccion::mdlRptDetalleProduccionTrabajadoresIds($inicio, $fin, $sector);
+        return ModeloProduccion::mdlRptDetalleProduccionTrabajadoresIds($inicio, $fin, $sector, $pagoTodo);
     }
 }

@@ -510,6 +510,7 @@ $("#selectSectorTra").change(function () {
         localStorage.getItem("id"),
         localStorage.getItem("sectorTra")
     );
+    refrescarBadgeDiferenciaPagos();
 });
 /*
  * BOTON LIMPIAR SECTOR TRABAJADOR
@@ -525,10 +526,255 @@ $(".box").on("click", ".btnLimpiarSectorTra", function () {
         inicio +
         "&fin=" +
         fin +
+        "&nquincena=" +
+        (localStorage.getItem("nquincena") || "") +
         "&quincena=" +
         quincena +
         "&id=" +
         id;
+});
+
+function formatoMontoPagos(n) {
+    var v = Number(n) || 0;
+    return v.toLocaleString("es-PE", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
+}
+
+function actualizarLabelModoPago(pagoTodo) {
+    var on = Number(pagoTodo) === 1;
+    $("#pagoTodoActual").val(on ? "1" : "0");
+    $("#lblModoPagoActual").text(
+        on
+            ? "Modo activo: se incluye brasier/seamless si tiene precio."
+            : "Modo histórico: se excluye brasier/seamless (excepto modelos 10411–10413)."
+    );
+}
+
+function sectorActualPagos() {
+    var sector = $("#selectSectorTra").val() || localStorage.getItem("sectorTra");
+    if (!sector || sector === "null") {
+        return "";
+    }
+    return sector;
+}
+
+function refrescarBadgeDiferenciaPagos() {
+    if (!$("#badgeDeltaPagos").length) {
+        return;
+    }
+    var params = new URLSearchParams(window.location.search);
+    var inicio = params.get("inicio") || localStorage.getItem("inicio");
+    var fin = params.get("fin") || localStorage.getItem("fin");
+    if (!inicio || !fin) {
+        return;
+    }
+    $.ajax({
+        url: "ajax/quincena.ajax.php",
+        method: "POST",
+        dataType: "json",
+        data: {
+            inicioDiff: inicio,
+            finDiff: fin,
+            sectorDiff: sectorActualPagos() || "null",
+        },
+        success: function (resp) {
+            if (!resp || !resp.ok || !resp.data || !resp.data.resumen) {
+                return;
+            }
+            var delta = Number(resp.data.resumen.delta) || 0;
+            var $badge = $("#badgeDeltaPagos");
+            if (Math.abs(delta) < 0.005) {
+                $badge
+                    .removeClass("label-warning label-success")
+                    .addClass("label-default")
+                    .text("Sin diferencia")
+                    .show();
+                return;
+            }
+            $badge
+                .removeClass("label-default")
+                .addClass(delta > 0 ? "label-warning" : "label-success")
+                .text("Delta S/ " + formatoMontoPagos(delta))
+                .show();
+        },
+    });
+}
+
+function pintarModalDiferenciaPagos(data) {
+    var r = data.resumen || {};
+    $("#resumenDiferenciaPagos").html(
+        '<div class="col-sm-3"><div class="small-box bg-aqua" style="margin-bottom:8px"><div class="inner" style="padding:8px 10px"><h4 style="margin:0">S/ ' +
+            formatoMontoPagos(r.total_historico) +
+            '</h4><p style="margin:0">Histórico</p></div></div></div>' +
+            '<div class="col-sm-3"><div class="small-box bg-green" style="margin-bottom:8px"><div class="inner" style="padding:8px 10px"><h4 style="margin:0">S/ ' +
+            formatoMontoPagos(r.total_todo) +
+            '</h4><p style="margin:0">Pagar todo</p></div></div></div>' +
+            '<div class="col-sm-3"><div class="small-box bg-yellow" style="margin-bottom:8px"><div class="inner" style="padding:8px 10px"><h4 style="margin:0">S/ ' +
+            formatoMontoPagos(r.delta) +
+            '</h4><p style="margin:0">Delta prod.</p></div></div></div>' +
+            '<div class="col-sm-3"><div class="small-box bg-maroon" style="margin-bottom:8px"><div class="inner" style="padding:8px 10px"><h4 style="margin:0">' +
+            (r.trabajadores_afectados || 0) +
+            '</h4><p style="margin:0">Afectados</p></div></div></div>'
+    );
+
+    var $tb = $("#tablaDiffTrabajadores tbody");
+    $tb.empty();
+    (data.trabajadores || []).forEach(function (row) {
+        $tb.append(
+            "<tr>" +
+                "<td>" +
+                row.trabajador +
+                "</td>" +
+                "<td>" +
+                (row.nom_tra || "") +
+                "</td>" +
+                '<td class="text-right">' +
+                formatoMontoPagos(row.historico) +
+                "</td>" +
+                '<td class="text-right">' +
+                formatoMontoPagos(row.todo) +
+                "</td>" +
+                '<td class="text-right"><b>' +
+                formatoMontoPagos(row.delta) +
+                "</b></td>" +
+                '<td class="text-right">' +
+                formatoMontoPagos(row.bono_historico) +
+                "</td>" +
+                '<td class="text-right">' +
+                formatoMontoPagos(row.bono_todo) +
+                "</td>" +
+                "</tr>"
+        );
+    });
+    if (!(data.trabajadores || []).length) {
+        $tb.append(
+            '<tr><td colspan="7" class="text-center text-muted">No hay diferencias por trabajador</td></tr>'
+        );
+    }
+
+    var $ex = $("#tablaDiffExcluido tbody");
+    $ex.empty();
+    (data.detalle_excluido || []).forEach(function (row) {
+        $ex.append(
+            "<tr>" +
+                "<td>" +
+                row.trabajador +
+                "</td>" +
+                "<td>" +
+                (row.nom_tra || "") +
+                "</td>" +
+                "<td>" +
+                (row.tipo || "") +
+                "</td>" +
+                "<td>" +
+                (row.modelo || "") +
+                "</td>" +
+                "<td>" +
+                (row.articulo || "") +
+                " / " +
+                (row.operacion || "") +
+                "</td>" +
+                '<td class="text-right">' +
+                formatoMontoPagos(row.cantidad) +
+                "</td>" +
+                '<td class="text-right">' +
+                formatoMontoPagos(row.monto) +
+                "</td>" +
+                "</tr>"
+        );
+    });
+    if (!(data.detalle_excluido || []).length) {
+        $ex.append(
+            '<tr><td colspan="7" class="text-center text-muted">No hay producción excluida por tipo de prenda</td></tr>'
+        );
+    }
+}
+
+$(function () {
+    if (window.location.href.indexOf("ruta=pagos") === -1) {
+        return;
+    }
+    refrescarBadgeDiferenciaPagos();
+});
+
+$(document).on("change", "#switchPagoTodo", function () {
+    var $sw = $(this);
+    var id = $sw.data("id");
+    var pagoTodo = $sw.is(":checked") ? 1 : 0;
+    if (!id) {
+        alert("No se encontró la quincena.");
+        $sw.prop("checked", !pagoTodo);
+        return;
+    }
+    $sw.prop("disabled", true);
+    $.ajax({
+        url: "ajax/quincena.ajax.php",
+        method: "POST",
+        dataType: "json",
+        data: {
+            idPagoTodo: id,
+            pagoTodo: pagoTodo,
+        },
+        success: function (resp) {
+            $sw.prop("disabled", false);
+            if (!resp || !resp.ok) {
+                alert("No se pudo guardar el modo de pago.");
+                $sw.prop("checked", !pagoTodo);
+                return;
+            }
+            actualizarLabelModoPago(pagoTodo);
+            cargarPagos(
+                localStorage.getItem("inicio"),
+                localStorage.getItem("fin"),
+                localStorage.getItem("nquincena"),
+                localStorage.getItem("id"),
+                localStorage.getItem("sectorTra")
+            );
+            refrescarBadgeDiferenciaPagos();
+        },
+        error: function () {
+            $sw.prop("disabled", false);
+            $sw.prop("checked", !pagoTodo);
+            alert("Error al guardar el modo de pago. ¿Ejecutó el SQL de la columna pago_todo?");
+        },
+    });
+});
+
+$(document).on("click", ".btnVerDiferenciaPagos", function () {
+    var params = new URLSearchParams(window.location.search);
+    var inicio = params.get("inicio") || localStorage.getItem("inicio");
+    var fin = params.get("fin") || localStorage.getItem("fin");
+    if (!inicio || !fin) {
+        alert("Faltan fechas de la quincena.");
+        return;
+    }
+    var $btn = $(this);
+    $btn.prop("disabled", true);
+    $.ajax({
+        url: "ajax/quincena.ajax.php",
+        method: "POST",
+        dataType: "json",
+        data: {
+            inicioDiff: inicio,
+            finDiff: fin,
+            sectorDiff: sectorActualPagos() || "null",
+        },
+        success: function (resp) {
+            $btn.prop("disabled", false);
+            if (!resp || !resp.ok || !resp.data) {
+                alert("No se pudo calcular la diferencia.");
+                return;
+            }
+            pintarModalDiferenciaPagos(resp.data);
+            $("#modalDiferenciaPagos").modal("show");
+        },
+        error: function () {
+            $btn.prop("disabled", false);
+            alert("Error al calcular la diferencia.");
+        },
+    });
 });
 
 $("#selectSectorEfi").change(function () {

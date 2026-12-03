@@ -36,6 +36,55 @@ class AjaxQuincenas{
 
 	}
 
+	public function ajaxGuardarPagoTodo()
+	{
+		$id = isset($this->idPagoTodo) ? (int) $this->idPagoTodo : 0;
+		$pagoTodo = isset($this->pagoTodo) ? (int) $this->pagoTodo : 0;
+		$ok = ControladorProduccion::ctrActualizarPagoTodoQuincena($id, $pagoTodo);
+		header('Content-Type: application/json; charset=utf-8');
+		echo json_encode(array(
+			"ok" => ($ok === "ok"),
+			"pago_todo" => $pagoTodo ? 1 : 0,
+			"id" => $id,
+		));
+	}
+
+	public function ajaxDiferenciaPagosModos()
+	{
+		$inicio = isset($this->inicioDiff) ? $this->inicioDiff : "";
+		$fin = isset($this->finDiff) ? $this->finDiff : "";
+		$sector = isset($this->sectorDiff) ? $this->sectorDiff : null;
+		if ($sector === "null" || $sector === "") {
+			$sector = null;
+		}
+		$data = ControladorProduccion::ctrDiferenciaPagosModos($inicio, $fin, $sector);
+		header('Content-Type: application/json; charset=utf-8');
+		echo json_encode(array("ok" => true, "data" => $data));
+	}
+
+}
+
+/* 
+* Guardar modo pago_todo de la quincena
+*/
+if (isset($_POST["idPagoTodo"])) {
+	$guardarModo = new AjaxQuincenas();
+	$guardarModo->idPagoTodo = $_POST["idPagoTodo"];
+	$guardarModo->pagoTodo = isset($_POST["pagoTodo"]) ? $_POST["pagoTodo"] : 0;
+	$guardarModo->ajaxGuardarPagoTodo();
+	return;
+}
+
+/* 
+* Diferencia entre modo histórico y pagar todo
+*/
+if (isset($_POST["inicioDiff"]) && isset($_POST["finDiff"])) {
+	$diff = new AjaxQuincenas();
+	$diff->inicioDiff = $_POST["inicioDiff"];
+	$diff->finDiff = $_POST["finDiff"];
+	$diff->sectorDiff = isset($_POST["sectorDiff"]) ? $_POST["sectorDiff"] : null;
+	$diff->ajaxDiferenciaPagosModos();
+	return;
 }
 
 /* 

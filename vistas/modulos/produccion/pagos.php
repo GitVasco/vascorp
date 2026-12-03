@@ -8,6 +8,10 @@
     
     $inicio = $_GET["inicio"];
     $fin = $_GET["fin"];
+    $idQuincenaPagos = isset($_GET["id"]) ? (int) $_GET["id"] : 0;
+    $pagoTodoActivo = $idQuincenaPagos > 0
+        ? (ControladorProduccion::ctrObtenerPagoTodoQuincena($idQuincenaPagos) ? 1 : 0)
+        : 0;
 
     echo 'Pagos desde '.$inicio.' hasta '.$fin;
     
@@ -44,7 +48,7 @@
             </select>
           </div>
           <div class="col-lg-1 col-md-2 col-sm-3">
-            <button class="btn btn-primary btn-lg btnLimpiarSectorTra" name="btnLimpiarSectorTra" inicio="<?php echo $_GET["inicio"]?>" fin="<?php echo $_GET["fin"]?>" quincena="<?php echo $_GET["quincena"]?>" id="<?php echo $_GET["id"]?>"><i class="fa fa-refresh"></i> Limpiar</button>
+            <button class="btn btn-primary btn-lg btnLimpiarSectorTra" name="btnLimpiarSectorTra" inicio="<?php echo $_GET["inicio"]?>" fin="<?php echo $_GET["fin"]?>" quincena="<?php echo isset($_GET["quincena"]) ? $_GET["quincena"] : ""?>" id="<?php echo $_GET["id"]?>"><i class="fa fa-refresh"></i> Limpiar</button>
           </div>
           <div class="col-lg-3 col-md-4 col-sm-6">
             <select class="form-control input-lg selectpicker" id="selectTrabajadorDetalle" data-live-search="true" data-size="10" title="Detalle por trabajador">
@@ -63,6 +67,34 @@
                 <button type="button" class="btn btn-default btnDetalleProduccionTodos" title="Detalle de producción de todos los trabajadores (una hoja por persona)" inicio="<?php echo $_GET['inicio'] ?>" fin="<?php echo $_GET['fin'] ?>" style="border:#666 1px solid">
                   <img src="vistas/img/plantilla/excel.png" width="20px" alt=""> Detalle todos
                 </button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="row" style="margin-top: 12px;">
+          <div class="col-md-12">
+            <div class="well well-sm" style="margin-bottom: 0; background: #f7f9fc; border-color: #d0d7e2;">
+              <div class="row">
+                <div class="col-sm-7">
+                  <label style="display:block; margin-bottom: 4px;">
+                    <input type="checkbox" id="switchPagoTodo" value="1" <?php echo $pagoTodoActivo ? "checked" : ""; ?> data-id="<?php echo (int) $idQuincenaPagos; ?>">
+                    Pagar toda la producción (sin filtrar tipo de prenda)
+                  </label>
+                  <small id="lblModoPagoActual" class="text-muted">
+                    <?php
+                    echo $pagoTodoActivo
+                        ? "Modo activo: se incluye brasier/seamless si tiene precio."
+                        : "Modo histórico: se excluye brasier/seamless (excepto modelos 10411–10413).";
+                    ?>
+                  </small>
+                  <input type="hidden" id="pagoTodoActual" value="<?php echo (int) $pagoTodoActivo; ?>">
+                </div>
+                <div class="col-sm-5 text-right" style="padding-top: 6px;">
+                  <span id="badgeDeltaPagos" class="label label-default" style="margin-right: 8px; display: none;"></span>
+                  <button type="button" class="btn btn-info btnVerDiferenciaPagos" title="Comparar modo histórico vs pagar todo">
+                    <i class="fa fa-exchange"></i> Ver diferencia
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -170,6 +202,72 @@
 
   </section>
 
+</div>
+
+<!--=====================================
+MODAL DIFERENCIA MODOS DE PAGO
+======================================-->
+<div id="modalDiferenciaPagos" class="modal fade" role="dialog">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header" style="background:#3c8dbc; color:white">
+        <button type="button" class="close" data-dismiss="modal">&times;</button>
+        <h4 class="modal-title">Diferencia: histórico vs pagar todo</h4>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted" style="margin-bottom: 12px;">
+          El modo histórico deja fuera brasier/seamless (salvo 10411–10413).
+          “Pagar todo” suma esa producción si tiene precio.
+        </p>
+        <div id="resumenDiferenciaPagos" class="row" style="margin-bottom: 10px;"></div>
+        <ul class="nav nav-tabs">
+          <li class="active"><a href="#tabDiffTrabajadores" data-toggle="tab">Trabajadores afectados</a></li>
+          <li><a href="#tabDiffExcluido" data-toggle="tab">Qué no entraba (histórico)</a></li>
+        </ul>
+        <div class="tab-content" style="padding-top: 12px;">
+          <div class="tab-pane active" id="tabDiffTrabajadores">
+            <div class="table-responsive" style="max-height: 360px; overflow:auto;">
+              <table class="table table-bordered table-striped table-condensed" id="tablaDiffTrabajadores" width="100%">
+                <thead>
+                  <tr>
+                    <th>Cód.</th>
+                    <th>Trabajador</th>
+                    <th class="text-right">Histórico</th>
+                    <th class="text-right">Pagar todo</th>
+                    <th class="text-right">Delta</th>
+                    <th class="text-right">Bono hist.</th>
+                    <th class="text-right">Bono todo</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="tab-pane" id="tabDiffExcluido">
+            <div class="table-responsive" style="max-height: 360px; overflow:auto;">
+              <table class="table table-bordered table-striped table-condensed" id="tablaDiffExcluido" width="100%">
+                <thead>
+                  <tr>
+                    <th>Cód.</th>
+                    <th>Trabajador</th>
+                    <th>Tipo</th>
+                    <th>Modelo</th>
+                    <th>Artículo / operación</th>
+                    <th class="text-right">Cant.</th>
+                    <th class="text-right">Monto S/</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-default" data-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script>

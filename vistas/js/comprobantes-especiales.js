@@ -249,6 +249,12 @@
         $.each(lineas, function (i, l) {
             l = $.trim(l);
             if (!l) return;
+            // Excel a veces envuelve la celda en comillas al copiar (p. ej. si había tab adentro)
+            if ((l.charAt(0) === '"' && l.charAt(l.length - 1) === '"') ||
+                (l.charAt(0) === "'" && l.charAt(l.length - 1) === "'")) {
+                l = $.trim(l.slice(1, -1));
+            }
+            l = l.replace(/""/g, '"');
             // DNI (8) o RUC (11) al inicio; lo que siga (tab, espacio, ; o ,) es el nombre
             var m = l.match(/^(\d{8}|\d{11})(?:[\s;,]+(.*))?$/);
             if (!m) { malos.push(l); return; }
