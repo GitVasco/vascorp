@@ -105,7 +105,11 @@ switch ($accion) {
         lspJson($r);
 
     case "anular":
-        $motivo = isset($_POST["motivo"]) ? mb_substr(trim($_POST["motivo"]), 0, 200) : "";
+        $motivoRaw = isset($_POST["motivo"]) ? $_POST["motivo"] : "";
+        if (is_array($motivoRaw)) {
+            $motivoRaw = isset($motivoRaw["value"]) ? $motivoRaw["value"] : "";
+        }
+        $motivo = mb_substr(trim((string) $motivoRaw), 0, 200);
         if ($motivo === "") {
             lspJson(array("ok" => false, "msg" => "Indique el motivo de anulación."), 400);
         }

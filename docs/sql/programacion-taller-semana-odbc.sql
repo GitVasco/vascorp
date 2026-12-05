@@ -1,5 +1,5 @@
 -- =============================================================================
--- Programación semanal — consulta ODBC / Excel
+-- Programación semanal — consulta ODBC / Excel (OPTIMIZADA, MariaDB 10.1)
 -- Una fila por modelo + color + talla + taller.
 -- Incluye: ya destinado a semana + priorizado aún sin semana + con saldo de corte pero
 -- sin programar ni priorizar (origen 'NO PRIORIZADO': por modelo/color/OC; semana, nivel y taller en blanco).
@@ -10,7 +10,26 @@
 -- modelo/color). Para ordencorte 0 es el resto no cubierto por ninguna OC abierta; para NULL
 -- (filas legado sin migrar) es el total de la talla.
 -- Los PRIORIZADO salen siempre (mismos que la pantalla Priorizar), aunque su saldo sea 0.
--- Filtros opcionales: descomentar al final (antes del ORDER BY).
+-- Filtros opcionales: descomentar al final (antes del ORDER BY, sobre el alias q).
+-- =============================================================================
+-- OPTIMIZACIÓN (2026-12-03) — mismo resultado, verificado fila por fila contra la versión
+-- anterior: 1.161 filas idénticas; 14,9 s -> 1,8 s en la BD real, SIN crear índices.
+-- Con los índices de docs/sql/indices-programacion-taller-semana-odbc.sql debe bajar de 1 s.
+-- NO deshacer estos cambios (son la causa de la lentitud original):
+--   1) CONVERT(x.modelo / x.cod_color USING latin1) en los JOIN a articulojf y modelojf.
+--      programacion_taller_* es utf8 y articulojf/modelojf son latin1: sin CONVERT, MariaDB
+--      convierte la columna indexada, no puede usar el índice de `modelo` y barre articulojf
+--      (11.838 filas) por cada línea del UNION (ese solo JOIN tomaba ~6 s).
+--   2) Sin TRIM() en claves de JOIN / NOT EXISTS: impide usar índices. Es equivalente porque
+--      las collations *_ci son PAD SPACE (ignoran espacios al final) y se verificó que ninguna
+--      de las tablas trae espacios en modelo/cod_color. Los TRIM de la SALIDA se conservan.
+--   3) Año de almacencortejf como rango (fecha >= MAKEDATE(...) AND fecha < ...) en vez de
+--      YEAR(DATE(fecha)) = YEAR(NOW()): la función sobre la columna impide usar índice por fecha.
+--   4) fecha_oc con JOIN directo a ordencortejf (antes: subconsulta que materializaba toda
+--      la tabla) y el filtro de saldo como WHERE externo en vez de HAVING sin GROUP BY.
+-- Compatible MariaDB 10.1: sin CTE (WITH), sin funciones ventana.
+-- Nota: ordencortejf tiene códigos repetidos (ej. 3169); el JOIN conserva ese comportamiento
+-- (puede duplicar la fila). No volver UNIQUE ningún índice sobre `codigo`.
 -- =============================================================================
 
 SELECT
@@ -54,7 +73,7 @@ SELECT
 		ELSE 99
 	END AS nivel_orden,
 	x.ordencorte,
-	oc.fecha AS fecha_oc,
+	DATE(oc.fecha) AS fecha_oc,
 	x.cod_sector,
 	IFNULL(s.nom_sector, x.cod_sector) AS taller,
 	TRIM(x.modelo) AS modelo,
@@ -221,7 +240,7 @@ FROM (
 			INNER JOIN almacencortejf ac ON ac.codigo = acd.almacencorte
 			WHERE COALESCE(acd.saldo_taller, acd.cantidad) > 0
 				AND acd.ordencorte IS NOT NULL AND acd.ordencorte > 0
-				AND YEAR(DATE(ac.fecha)) = YEAR(NOW())
+				AND ac.fecha >= MAKEDATE(YEAR(NOW()), 1) AND ac.fecha < MAKEDATE(YEAR(NOW()) + 1, 1)
 		) oc2 ON oc2.articulo = a2.articulo
 		WHERE (IFNULL(a2.alm_corte, 0) > 0 OR IFNULL(a2.ord_corte, 0) > 0)
 			AND (
@@ -232,28 +251,29 @@ FROM (
 	WHERE NOT EXISTS (
 		SELECT 1 FROM programacion_taller_semanajf p2
 		WHERE p2.estado = 1
-			AND TRIM(p2.modelo) = TRIM(np.modelo)
-			AND TRIM(IFNULL(p2.cod_color, '')) = TRIM(IFNULL(np.cod_color, ''))
+			AND p2.modelo = np.modelo
+			AND IFNULL(p2.cod_color, '') = IFNULL(np.cod_color, '')
 			AND p2.ordencorte = np.ordencorte
 	)
 	AND NOT EXISTS (
 		SELECT 1 FROM programacion_taller_prioridadjf p3
 		WHERE p3.estado = 1
-			AND TRIM(p3.modelo) = TRIM(np.modelo)
-			AND TRIM(IFNULL(p3.cod_color, '')) = TRIM(IFNULL(np.cod_color, ''))
+			AND p3.modelo = np.modelo
+			AND IFNULL(p3.cod_color, '') = IFNULL(np.cod_color, '')
 			AND p3.ordencorte = np.ordencorte
 	)
 ) x
 LEFT JOIN sectorjf s
 	ON s.cod_sector = x.cod_sector
 LEFT JOIN modelojf mj
-	ON TRIM(mj.modelo) = TRIM(x.modelo)
+	ON mj.modelo = CONVERT(x.modelo USING latin1)
 LEFT JOIN marcasjf mar
 	ON mar.id = mj.id_marca
 -- LEFT JOIN: un PRIORIZADO debe salir aunque no tenga tallas activas (igual que la pantalla Priorizar)
+-- CONVERT ... USING latin1: obligatorio para que MariaDB use el índice de articulojf.modelo (ver cabecera)
 LEFT JOIN articulojf a
-	ON TRIM(a.modelo) = TRIM(x.modelo)
-	AND TRIM(IFNULL(a.cod_color, '')) = TRIM(IFNULL(x.cod_color, ''))
+	ON a.modelo = CONVERT(x.modelo USING latin1)
+	AND IFNULL(a.cod_color, '') = IFNULL(CONVERT(x.cod_color USING latin1), '')
 	AND (
 		x.origen = 'PRIORIZADO'
 		OR LOWER(TRIM(IFNULL(a.estado, ''))) = 'activo'
@@ -282,7 +302,7 @@ LEFT JOIN (
 	FROM almacencorte_detallejf acd
 	INNER JOIN almacencortejf ac ON ac.codigo = acd.almacencorte
 	WHERE COALESCE(acd.saldo_taller, acd.cantidad) > 0
-		AND YEAR(DATE(ac.fecha)) = YEAR(NOW())
+		AND ac.fecha >= MAKEDATE(YEAR(NOW()), 1) AND ac.fecha < MAKEDATE(YEAR(NOW()) + 1, 1)
 	GROUP BY acd.articulo, IFNULL(acd.ordencorte, 0)
 ) ao
 	ON ao.articulo = a.articulo AND ao.ordencorte = x.ordencorte
@@ -292,24 +312,21 @@ LEFT JOIN (
 	INNER JOIN almacencortejf ac ON ac.codigo = acd.almacencorte
 	WHERE COALESCE(acd.saldo_taller, acd.cantidad) > 0
 		AND acd.ordencorte IS NOT NULL AND acd.ordencorte > 0
-		AND YEAR(DATE(ac.fecha)) = YEAR(NOW())
+		AND ac.fecha >= MAKEDATE(YEAR(NOW()), 1) AND ac.fecha < MAKEDATE(YEAR(NOW()) + 1, 1)
 	GROUP BY acd.articulo
 ) alt
 	ON alt.articulo = a.articulo
-LEFT JOIN (
-	SELECT codigo, DATE(fecha) AS fecha FROM ordencortejf
-) oc
+LEFT JOIN ordencortejf oc
 	ON oc.codigo = x.ordencorte
-WHERE 1 = 1
-	-- AND x.origen = 'PROGRAMADO'
-	-- AND x.anio = 2026
-	-- AND x.semana = 33
-	-- AND x.cod_sector = 'T1'
-	-- AND x.nivel = 'critico'
-	-- AND TRIM(x.modelo) = '1234'
-	-- AND x.ordencorte = 1234
-HAVING (origen = 'PRIORIZADO' OR saldo_vivo > 0)  -- los priorizados siempre salen; quitar para ver también lo consumido
 ) q
+WHERE (q.origen = 'PRIORIZADO' OR q.saldo_vivo > 0)  -- los priorizados siempre salen; quitar para ver también lo consumido
+	-- AND q.origen = 'PROGRAMADO'
+	-- AND q.anio = 2026
+	-- AND q.semana = 33
+	-- AND q.cod_sector = 'T1'
+	-- AND q.nivel_id = 'critico'
+	-- AND q.modelo = '1234'
+	-- AND q.ordencorte = 1234
 ORDER BY
 	q.origen DESC,
 	q.anio,

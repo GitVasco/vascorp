@@ -255,7 +255,13 @@
                     else reject("El motivo es obligatorio");
                 });
             }
-        }).then(function (motivo) {
+        }).then(function (res) {
+            if (!res || res.dismiss || res.value === undefined) return;
+            var motivo = $.trim(res.value || "");
+            if (!motivo) {
+                swal({ type: "warning", title: "Indique el motivo de anulación", confirmButtonText: "Cerrar" });
+                return;
+            }
             $.post(URL, { accion: "anular", id: id, motivo: motivo }, function (r) {
                 if (r.ok) { swal({ type: "success", title: "Liquidación anulada", timer: 1500, showConfirmButton: false }); listar(); }
                 else swal({ type: "error", title: "Error", text: r.msg });
