@@ -89,7 +89,7 @@
                   </small>
                   <input type="hidden" id="pagoTodoActual" value="<?php echo (int) $pagoTodoActivo; ?>">
                 </div>
-                <div class="col-sm-5 text-right" style="padding-top: 6px;">
+                <div class="col-sm-5 text-right" id="bloqueDiferenciaPagos" style="padding-top: 6px;<?php echo $pagoTodoActivo ? " display: none;" : ""; ?>">
                   <span id="badgeDeltaPagos" class="label label-default" style="margin-right: 8px; display: none;"></span>
                   <button type="button" class="btn btn-info btnVerDiferenciaPagos" title="Comparar modo histórico vs pagar todo">
                     <i class="fa fa-exchange"></i> Ver diferencia

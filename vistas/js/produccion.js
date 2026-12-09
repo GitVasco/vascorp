@@ -545,6 +545,8 @@ function formatoMontoPagos(n) {
 function actualizarLabelModoPago(pagoTodo) {
     var on = Number(pagoTodo) === 1;
     $("#pagoTodoActual").val(on ? "1" : "0");
+    // Si se paga todo, no hay nada pendiente que comparar
+    $("#bloqueDiferenciaPagos").toggle(!on);
     $("#lblModoPagoActual").text(
         on
             ? "Modo activo: se incluye brasier/seamless si tiene precio."
@@ -561,7 +563,7 @@ function sectorActualPagos() {
 }
 
 function refrescarBadgeDiferenciaPagos() {
-    if (!$("#badgeDeltaPagos").length) {
+    if (!$("#badgeDeltaPagos").length || $("#pagoTodoActual").val() === "1") {
         return;
     }
     var params = new URLSearchParams(window.location.search);
