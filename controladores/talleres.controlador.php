@@ -2526,6 +2526,17 @@ class ControladorTalleres
         $codTra = (int) $_POST["trabajadorCompensacion828"];
         $monto = (float) $_POST["verMonto2"];
 
+        $concepto = isset($_POST["conceptoCompensacion828"]) ? (string) $_POST["conceptoCompensacion828"] : "";
+        $concepto = trim(preg_replace('/\s+/', ' ', $concepto));
+        if ($concepto === "") {
+            $concepto = "COMPENSACION";
+        }
+        if (function_exists("mb_substr")) {
+            $concepto = mb_substr($concepto, 0, 120, "UTF-8");
+        } else {
+            $concepto = substr($concepto, 0, 120);
+        }
+
         if ($codTra <= 0) {
             echo '<script>swal({type:"error",title:"Seleccione un trabajador",confirmButtonText:"Cerrar"});</script>';
             return;
@@ -2600,7 +2611,7 @@ class ControladorTalleres
             "usuario" => $usuario,
             "articulo" => $articulo,
             "operacion" => $operacion,
-            "concepto" => "COMPENSACION",
+            "concepto" => $concepto,
             "cantidad" => $cantidadStr,
             "monto" => $montoStr,
             "editarBarra" => $codigoBarra,

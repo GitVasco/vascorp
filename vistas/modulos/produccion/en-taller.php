@@ -1028,6 +1028,12 @@ MODAL CAMBIAR TALLER DE UN BLOQUE (envío a taller equivocado)
                 <input type="number" class="form-control input-lg" name="verMonto2" id="verMonto2" min="0.01" step="0.01" placeholder="Ej. 50.00" required>
               </div>
             </div>
+            <div class="form-group">
+              <label>Descripción (sale en el ticket)</label>
+              <input type="text" class="form-control input-lg" name="conceptoCompensacion828" id="conceptoCompensacion828" maxlength="120" placeholder="Ej. Apoyo en limpieza, Bono por traslado">
+              <p class="help-block" style="margin:4px 0 0;">Si se deja vacío, sale como COMPENSACION.</p>
+            </div>
+
             <p class="help-block" id="ayudaCantidadCompensacion828" style="margin:0 0 8px;">
               El ticket queda asignado y terminado al trabajador (op. 828).
             </p>
