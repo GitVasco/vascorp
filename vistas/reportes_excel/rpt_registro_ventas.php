@@ -12,10 +12,7 @@ require_once "../../modelos/usuarios.modelo.php";
 /* 
 * LLAMAMOS A LA CONEXION
 */
-$con = ControladorUsuarios::ctrMostrarConexiones("id", 1);
-
-$conexion = mysql_connect($con["ip"], $con["user"], $con["pwd"]) or die("No se pudo conectar: " . mysql_error());
-mysql_select_db($con["db"], $conexion);
+$conexion = Conexion::conectar();
 
 /* 
 * CONFIGURAMOS LA FECHA ACTUAL
@@ -449,7 +446,7 @@ $objPHPExcel->getActiveSheet()->setSharedStyle($borde3, "T$fila");
 $objPHPExcel->getActiveSheet()->SetCellValue("U$fila", 'ESTADO');
 $objPHPExcel->getActiveSheet()->setSharedStyle($borde3, "U$fila");
 
-$sqlDetalle = mysql_query("SELECT 
+$sqlDetalle = $conexion->prepare("SELECT 
     DATE_FORMAT(v.fecha, '%d-%m-%Y') AS fecha,
     CASE
     WHEN v.tipo = 's03' 
@@ -538,12 +535,16 @@ $sqlDetalle = mysql_query("SELECT
     LEFT JOIN notascd_jf n 
       ON v.tipo = n.tipo 
       AND v.documento = n.documento 
-  WHERE v.fecha BETWEEN '$inicio' 
-    AND '$fin' 
+  WHERE v.fecha BETWEEN :inicio 
+    AND :fin 
     AND v.tipo IN $where
   ORDER BY tipo_doc DESC,
     v.fecha,
-    v.documento") or die(mysql_error());
+    v.documento");
+
+if (!$sqlDetalle->execute(array(":inicio" => $inicio, ":fin" => $fin))) {
+    die("No se pudo consultar las ventas.");
+}
 
 $vtausd = 0;
 $neto = 0;
@@ -552,7 +553,7 @@ $base = 0;
 $igv = 0;
 $total = 0;
 
-while ($respDetalle = mysql_fetch_array($sqlDetalle)) {
+while ($respDetalle = $sqlDetalle->fetch(PDO::FETCH_ASSOC)) {
 
     $fila += 1;
 
@@ -565,10 +566,10 @@ while ($respDetalle = mysql_fetch_array($sqlDetalle)) {
     $objPHPExcel->getActiveSheet()->SetCellValue("F$fila", $respDetalle["fecha_origen"]);
     $objPHPExcel->getActiveSheet()->SetCellValue("G$fila", $respDetalle["cod_nota"]);
     $objPHPExcel->getActiveSheet()->SetCellValue("H$fila", $respDetalle["tipo_nota"]);
-    $objPHPExcel->getActiveSheet()->setCellValueExplicit("I$fila", utf8_encode($respDetalle["documento"]), PHPExcel_Cell_DataType::TYPE_STRING);
-    $objPHPExcel->getActiveSheet()->SetCellValue("J$fila", utf8_encode($respDetalle["nombre"]));
+    $objPHPExcel->getActiveSheet()->setCellValueExplicit("I$fila", $respDetalle["documento"], PHPExcel_Cell_DataType::TYPE_STRING);
+    $objPHPExcel->getActiveSheet()->SetCellValue("J$fila", $respDetalle["nombre"]);
     $objPHPExcel->getActiveSheet()->SetCellValueExplicit("K$fila", $respDetalle["vendedor"], PHPExcel_Cell_DataType::TYPE_STRING);
-    $objPHPExcel->getActiveSheet()->SetCellValue("L$fila", utf8_encode($respDetalle["nom_vendedor"]));
+    $objPHPExcel->getActiveSheet()->SetCellValue("L$fila", $respDetalle["nom_vendedor"]);
     $objPHPExcel->getActiveSheet()->SetCellValue("M$fila", $respDetalle["vtausd"]);
     $objPHPExcel->getActiveSheet()->SetCellValue("N$fila", $respDetalle["tipo_cambio"]);
     $objPHPExcel->getActiveSheet()->SetCellValue("O$fila", $respDetalle["neto"]);
@@ -599,6 +600,76 @@ while ($respDetalle = mysql_fetch_array($sqlDetalle)) {
     $total += $respDetalle["total"];
 }
 
+/*
+* COMPROBANTES GRATUITOS (módulo Comprobantes especiales, no están en ventajf)
+* Enviados: base + IGV del retiro. Baja/anulados: se listan en cero. Sin enviar: no salen.
+*/
+$exonerado = 0;
+$hayEspeciales = $conexion->query("SHOW TABLES LIKE 'comp_especialjf'");
+
+if ($remision != "1" && $hayEspeciales && $hayEspeciales->fetchColumn()) {
+
+    $sqlGratuitas = $conexion->prepare("SELECT 
+        DATE_FORMAT(o.fecha_emision, '%d-%m-%Y') AS fecha,
+        CASE WHEN o.tipo_doc = '01' THEN '1' ELSE '3' END AS tipo_doc,
+        o.documento AS doc,
+        o.receptor_doc,
+        o.receptor_nombre,
+        CASE WHEN o.estado = 'ENVIADO' AND o.igv_informativo > 0 THEN o.total_gratuito ELSE 0 END AS base,
+        CASE WHEN o.estado = 'ENVIADO' AND o.igv_informativo = 0 THEN o.total_gratuito ELSE 0 END AS exonerado,
+        CASE WHEN o.estado = 'ENVIADO' THEN o.igv_informativo ELSE 0 END AS igv,
+        o.estado 
+      FROM comp_especialjf o 
+      WHERE o.fecha_emision BETWEEN :inicio 
+        AND :fin 
+        AND o.tipo_operacion = 'GRATUITA' 
+        AND o.estado <> 'GENERADO' 
+      ORDER BY tipo_doc DESC,
+        o.fecha_emision,
+        o.documento");
+
+    if (!$sqlGratuitas->execute(array(":inicio" => $inicio, ":fin" => $fin))) {
+        die("No se pudo consultar los comprobantes gratuitos.");
+    }
+
+    while ($g = $sqlGratuitas->fetch(PDO::FETCH_ASSOC)) {
+
+        $fila += 1;
+        $netoG = $g["base"] + $g["exonerado"];
+        $totalG = $netoG + $g["igv"];
+
+        $objPHPExcel->getActiveSheet()->SetCellValue("A$fila", $g["fecha"]);
+        $objPHPExcel->getActiveSheet()->SetCellValue("B$fila", $g["tipo_doc"]);
+        $objPHPExcel->getActiveSheet()->SetCellValue("C$fila", $g["doc"]);
+        $objPHPExcel->getActiveSheet()->setCellValueExplicit("I$fila", $g["receptor_doc"], PHPExcel_Cell_DataType::TYPE_STRING);
+        $objPHPExcel->getActiveSheet()->SetCellValue("J$fila", $g["receptor_nombre"]);
+        $objPHPExcel->getActiveSheet()->SetCellValue("M$fila", 0);
+        $objPHPExcel->getActiveSheet()->SetCellValue("N$fila", 0);
+        $objPHPExcel->getActiveSheet()->SetCellValue("O$fila", $netoG);
+        $objPHPExcel->getActiveSheet()->SetCellValue("P$fila", 0);
+        $objPHPExcel->getActiveSheet()->SetCellValue("Q$fila", $g["exonerado"]);
+        $objPHPExcel->getActiveSheet()->SetCellValue("R$fila", $g["base"]);
+        $objPHPExcel->getActiveSheet()->SetCellValue("S$fila", $g["igv"]);
+        $objPHPExcel->getActiveSheet()->SetCellValue("T$fila", $totalG);
+
+        if ($g["estado"] == "ENVIADO") {
+
+            $objPHPExcel->getActiveSheet()->SetCellValue("U$fila", "GRATUITA");
+            $objPHPExcel->getActiveSheet()->setSharedStyle($borde_5, "U$fila");
+        } else {
+
+            $objPHPExcel->getActiveSheet()->SetCellValue("U$fila", "GRATUITA " . $g["estado"]);
+            $objPHPExcel->getActiveSheet()->setSharedStyle($borde5, "U$fila");
+        }
+
+        $neto += $netoG;
+        $exonerado += $g["exonerado"];
+        $base += $g["base"];
+        $igv += $g["igv"];
+        $total += $totalG;
+    }
+}
+
 
 $fila += 1;
 $fila += 1;
@@ -607,7 +678,7 @@ $objPHPExcel->getActiveSheet()->SetCellValue("M$fila", $vtausd);
 $objPHPExcel->getActiveSheet()->SetCellValue("N$fila", "0");
 $objPHPExcel->getActiveSheet()->SetCellValue("O$fila", $neto);
 $objPHPExcel->getActiveSheet()->SetCellValue("P$fila", $dscto);
-$objPHPExcel->getActiveSheet()->SetCellValue("Q$fila", "0");
+$objPHPExcel->getActiveSheet()->SetCellValue("Q$fila", $exonerado);
 $objPHPExcel->getActiveSheet()->SetCellValue("R$fila", $base);
 $objPHPExcel->getActiveSheet()->SetCellValue("S$fila", $igv);
 $objPHPExcel->getActiveSheet()->SetCellValue("T$fila", $total);

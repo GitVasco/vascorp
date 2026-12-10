@@ -487,6 +487,93 @@ class ModeloContabilidad
         $stmt = null;
     }
 
+    /**
+     * Asientos de comprobantes especiales GRATUITOS, con las mismas columnas que mdlVentasSiscontB.
+     * No hay cobro ni ingreso: solo el IGV del retiro de bienes (debe 64111 / haber 40111).
+     * Solo los ENVIADO a eFact y con IGV (los dados de baja y los inafectos no generan asiento).
+     */
+    static public function mdlGratuitasSiscont($inicio, $fin)
+    {
+
+        $cuentaGasto = '64111';
+        $cuentaIgv = '40111';
+
+        $campos = "'02' AS t,
+                    DATE_FORMAT(o.fecha_emision, '%d/%m/%y') AS fecha,
+                    o.documento,
+                    o.total_gratuito AS neto,
+                    o.igv_informativo AS igv,
+                    'S' AS moneda,
+                    CAST(IFNULL((SELECT MAX(tt.cambio_venta) FROM totalesjf tt WHERE DATE(tt.fecha) = o.fecha_emision), 0) AS DECIMAL(12,7)) AS tc,
+                    o.tipo_doc AS doc,
+                    o.documento AS numero,
+                    DATE_FORMAT(o.fecha_emision, '%d/%m/%y') AS fechad,
+                    DATE_FORMAT(o.fecha_emision, '%d/%m/%y') AS fechav,
+                    o.receptor_doc AS codigo,
+                    '001' AS mpago,
+                    'RETIRO DE BIENES - TRANSFERENCIA GRATUITA' AS glosa,
+                    '' AS rnumero,
+                    '' AS rtdoc,
+                    '' AS rfecha";
+
+        $filtro = "FROM comp_especialjf o
+                WHERE o.fecha_emision BETWEEN :%s AND :%s
+                    AND o.tipo_operacion = 'GRATUITA'
+                    AND o.estado = 'ENVIADO'
+                    AND o.igv_informativo > 0";
+
+        $sql = "SELECT $campos, '$cuentaIgv' AS cuenta, '0.00' AS debe, o.igv_informativo AS haber
+                " . sprintf($filtro, "inicio1", "fin1") . "
+                UNION ALL
+                SELECT $campos, '$cuentaGasto' AS cuenta, o.igv_informativo AS debe, '0.00' AS haber
+                " . sprintf($filtro, "inicio2", "fin2") . "
+                ORDER BY documento, cuenta";
+
+        $stmt = Conexion::conectar()->prepare($sql);
+
+        $stmt->bindParam(":inicio1", $inicio, PDO::PARAM_STR);
+        $stmt->bindParam(":fin1", $fin, PDO::PARAM_STR);
+        $stmt->bindParam(":inicio2", $inicio, PDO::PARAM_STR);
+        $stmt->bindParam(":fin2", $fin, PDO::PARAM_STR);
+
+        $stmt->execute();
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Receptores de comprobantes gratuitos que no están en clientesjf, con las columnas de mdlClientes.
+     * Sin ellos SISCONT recibiría asientos de un código de cliente que no conoce.
+     */
+    static public function mdlClientesGratuitas($fechaInicio, $fechaFin)
+    {
+
+        $sql = "SELECT 
+                    o.receptor_doc AS ruc,
+                    '2' AS tipo,
+                    MAX(o.receptor_nombre) AS rs,
+                    '' AS ape1,
+                    '' AS ape2,
+                    '' AS nombre,
+                    MAX(o.receptor_tipo_doc) AS tdoci 
+                FROM
+                    comp_especialjf o 
+                WHERE o.fecha_emision BETWEEN :fechaInicio
+                    AND :fechaFin
+                    AND o.estado = 'ENVIADO'
+                    AND NOT EXISTS (SELECT 1 FROM clientesjf c WHERE CONVERT(c.documento USING utf8) = o.receptor_doc)
+                GROUP BY o.receptor_doc";
+
+        $stmt = Conexion::conectar()->prepare($sql);
+
+        $stmt->bindParam(":fechaInicio", $fechaInicio, PDO::PARAM_STR);
+        $stmt->bindParam(":fechaFin", $fechaFin, PDO::PARAM_STR);
+
+        $stmt->execute();
+
+        return $stmt->fetchAll();
+    }
+
     static public function mdlVoucherSiscont($ano, $mes)
     {
 

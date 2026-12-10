@@ -75,6 +75,8 @@ class ControladorContabilidad
 
             #$ventas = ModeloContabilidad::mdlVentasConfiguradas($fechaInicio, $fechaFin);
             $ventas = ModeloContabilidad::mdlVentasSiscontB($fechaInicio, $fechaFin);
+            // Comprobantes gratuitos: van al final del mismo archivo y siguen la numeración de vouchers
+            $ventas = array_merge($ventas, ModeloContabilidad::mdlGratuitasSiscont($fechaInicio, $fechaFin));
             $voucher = ModeloContabilidad::mdlVoucherSiscont($añoI, $mesI);
             #var_dump($ventas);
 
@@ -926,6 +928,8 @@ class ControladorContabilidad
 
             $archivo = fopen($ruta, "w");
             $clientes = ModeloContabilidad::mdlClientes($fechaInicio, $fechaFin);
+            // Receptores de comprobantes gratuitos que no existen como clientes
+            $clientes = array_merge($clientes, ModeloContabilidad::mdlClientesGratuitas($fechaInicio, $fechaFin));
             #var_dump($clientes);
 
             foreach ($clientes as $key => $value) {

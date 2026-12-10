@@ -66,14 +66,14 @@
                     var c = v === "ENVIADO" ? "primary" : v === "ANULADO" ? "danger" : v === "BAJA" ? "warning" : "success";
                     return "<span class='label label-" + c + "'>" + v + "</span>";
                 } },
-                { data: null, orderable: false, className: "text-center ce-nowrap", render: function (r) {
+                { data: null, orderable: false, className: "all text-center ce-nowrap", render: function (r) {
                     var imp = "<a class='btn btn-xs btn-success' title='Imprimir' target='_blank' href='vistas/reportes_ticket/impresion_comprobante_especial.php?id=" + r.id + "'><i class='fa fa-print'></i></a>";
                     var csv = "<a class='btn btn-xs btn-default' title='Ver CSV (no envía nada)' target='_blank' href='ajax/comprobantes-especiales.ajax.php?accion=ver-csv&id=" + r.id + "'><i class='fa fa-file-text-o'></i></a>";
                     var del = "<button class='btn btn-xs btn-default ceEliminar' title='Eliminar' data-id='" + r.id + "' data-doc='" + esc(r.documento) + "'><i class='fa fa-trash'></i></button>";
                     var g;
                     if (r.estado === "ANULADO") g = imp + del;
                     else if (r.estado === "ENVIADO") g = imp + csv +
-                        "<button class='btn btn-xs btn-warning ceBaja' title='Marcar baja (ya se dio de baja en eFact)' data-id='" + r.id + "' data-doc='" + esc(r.documento) + "'><i class='fa fa-arrow-down'></i></button>";
+                        "<button class='btn btn-xs btn-warning ceBaja' title='Marcar baja (ya se dio de baja en eFact)' data-id='" + r.id + "' data-doc='" + esc(r.documento) + "'><i class='fa fa-arrow-down'></i> Dar de baja</button>";
                     else if (r.estado === "BAJA") g = imp + csv;
                     else g = imp + csv +
                         "<button class='btn btn-xs btn-primary ceEnviar' title='Enviar a eFact' data-id='" + r.id + "' data-doc='" + esc(r.documento) + "'><i class='fa fa-paper-plane'></i></button>" +
@@ -82,14 +82,36 @@
                 } }
             ]
         });
+        // Filtros en la URL (?desde=&hasta=&estado=&tipo=&lote=) para conservarlos al recargar o compartir el enlace
+        var desdeInicial = $("#ceDesde").val(), hastaInicial = $("#ceHasta").val();
+        var filtrosUrl = new URLSearchParams(window.location.search);
+        $.each({ desde: "#ceDesde", hasta: "#ceHasta", lote: "#ceLoteFiltro" }, function (k, campo) {
+            if (filtrosUrl.get(k)) $(campo).val(filtrosUrl.get(k));
+        });
+        if (filtrosUrl.get("estado")) $("#ceEstadoFiltro").val(filtrosUrl.get("estado")).selectpicker("refresh");
+        function guardarFiltrosUrl() {
+            var q = new URLSearchParams(window.location.search);
+            // Solo se guarda lo distinto al valor por defecto
+            $.each({
+                desde: [$("#ceDesde").val(), desdeInicial],
+                hasta: [$("#ceHasta").val(), hastaInicial],
+                estado: [$("#ceEstadoFiltro").val(), ""],
+                tipo: [$("#ceTipoFiltro").val(), ""],
+                lote: [$.trim($("#ceLoteFiltro").val()), ""]
+            }, function (k, v) {
+                if (v[0] && v[0] !== v[1]) q.set(k, v[0]); else q.delete(k);
+            });
+            var qs = q.toString();
+            window.history.replaceState(null, "", window.location.pathname + (qs ? "?" + qs : "") + window.location.hash);
+        }
         function cargar() {
+            guardarFiltrosUrl();
             $.getJSON(URL, { accion: "listar", desde: $("#ceDesde").val(), hasta: $("#ceHasta").val(), estado: $("#ceEstadoFiltro").val(), tipo_operacion: $("#ceTipoFiltro").val(), lote: $.trim($("#ceLoteFiltro").val()) }, function (r) {
                 tabla.clear().rows.add(r.datos || []).draw();
             }).fail(ajaxErr);
         }
         $("#ceBuscar").on("click", cargar);
         // Limpiar filtros: vuelve al mes en curso, sin estado, tipo ni lote
-        var desdeInicial = $("#ceDesde").val(), hastaInicial = $("#ceHasta").val();
         $("#ceLimpiar").on("click", function () {
             $("#ceDesde").val(desdeInicial);
             $("#ceHasta").val(hastaInicial);
@@ -123,7 +145,7 @@
             }, true);
         });
         cargarCatalogos(function () {
-            $("#ceTipoFiltro").append(opciones(cat.tipos)).selectpicker("refresh");
+            $("#ceTipoFiltro").append(opciones(cat.tipos)).val(filtrosUrl.get("tipo") || "").selectpicker("refresh");
             cargar();
         });
     }

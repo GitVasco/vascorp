@@ -73,7 +73,7 @@
         </div>
         <p class="text-muted" style="font-size:12px">
             <b>Enviar</b> deja el CSV en la carpeta de eFact. Si es una prueba, dar de baja el comprobante en el portal de eFact y pulsar
-            <i class="fa fa-arrow-down"></i> <b>Marcar baja</b> para dejar el registro.
+            <i class="fa fa-arrow-down"></i> <b>Dar de baja</b> para dejar el registro.
         </p>
         </div>
         <?php } ?>

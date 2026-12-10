@@ -4,6 +4,13 @@
 **Alcance revisado:** cómo funciona hoy cada punto en el sistema y cómo se haría para el tipo **GRATUITA** (y futuros tipos).
 **Relacionado:** `COMPROBANTES-ESPECIALES-diseno.md` (módulo), `GRATUITAS-codigos-afectacion-sustento.md` (para Contabilidad).
 
+## Implementado el 10-dic-2026: puntos 4 y 5 (reemplaza lo que dicen abajo)
+
+- **Registro de ventas** (`rpt_registro_ventas.php`): las gratuitas ENVIADAS salen con base + IGV y total = base + IGV, estado `GRATUITA`; las de baja/anuladas en cero; las GENERADAS (sin enviar) no salen. Inafectas: valor en columna EXONERADO.
+- **SISCONT**, mismo botón **Transferir Ventas SISCONT** (`mdlGratuitasSiscont`): solo ENVIADAS con IGV; **debe 64111 / haber 40111** por el IGV; vouchers a continuación de las ventas.
+- **Clientes SISCONT**: agrega los receptores que no existen en `clientesjf` (`mdlClientesGratuitas`).
+- Decidido por Sistemas (Joel). **Contabilidad aún debe confirmar la cuenta 64111** y el tratamiento en el registro.
+
 ## 0. Resumen y orden sugerido
 
 | # | Punto | Estado hoy | Depende de | Tamaño |
