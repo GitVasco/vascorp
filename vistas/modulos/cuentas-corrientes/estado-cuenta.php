@@ -82,6 +82,9 @@ $gruposActivos = ControladorGruposEmpresariales::ctrMostrarGruposActivos();
                                 <button type="button" class="ec-hero-btn hidden" id="btnEcTodoGrupo" title="Volver al grupo">
                                     <i class="fa fa-sitemap"></i> Grupo
                                 </button>
+                                <button type="button" class="ec-hero-btn" id="btnEcReporte" title="Estado de cuenta en PDF, detallado por documento" disabled>
+                                    <i class="fa fa-file-pdf-o"></i> PDF
+                                </button>
                                 <button type="button" class="ec-hero-btn ec-hero-btn--accent" id="btnEcPagos" disabled>
                                     <i class="fa fa-money"></i> Pagos
                                 </button>
@@ -152,6 +155,41 @@ $gruposActivos = ControladorGruposEmpresariales::ctrMostrarGruposActivos();
             </div>
         </div>
     </section>
+</div>
+
+<!-- Modal reporte PDF -->
+<div class="modal fade" id="modalEcReporte" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-sm" role="document">
+        <div class="modal-content">
+            <div class="modal-header ec-modal-header">
+                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+                <h4 class="modal-title"><i class="fa fa-file-pdf-o"></i> Estado de cuenta PDF</h4>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted" id="modalEcReporteSub"></p>
+                <div class="form-group">
+                    <label for="ecReporteDesde">Desde</label>
+                    <input type="date" class="form-control input-sm" id="ecReporteDesde"
+                           value="<?php echo date("Y-m-d", strtotime(date("Y-m-01") . " -5 months")); ?>">
+                </div>
+                <div class="form-group">
+                    <label for="ecReporteHasta">Hasta</label>
+                    <input type="date" class="form-control input-sm" id="ecReporteHasta"
+                           value="<?php echo date("Y-m-d"); ?>">
+                </div>
+                <div class="checkbox hidden" id="ecReporteSinCuentaWrap">
+                    <label>
+                        <input type="checkbox" id="ecReporteSinCuenta">
+                        Listar también los clientes sin deuda ni movimientos
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Cerrar</button>
+                <button type="button" class="btn btn-primary" id="btnEcGenerarReporte">Generar PDF</button>
+            </div>
+        </div>
+    </div>
 </div>
 
 <!-- Modal pagos -->

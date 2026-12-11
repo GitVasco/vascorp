@@ -1211,7 +1211,7 @@ CUERPO DOCUMENTO
     <script src="vistas/js/linea-credito.js?v=22"></script>
     <?php } ?>
     <?php if (isset($_GET["ruta"]) && $_GET["ruta"] == "estado-cuenta") { ?>
-    <script src="vistas/js/estado-cuenta.js?v=10"></script>
+    <script src="vistas/js/estado-cuenta.js?v=12"></script>
     <?php } ?>
     <?php if (isset($_GET["ruta"]) && $_GET["ruta"] == "descuentos-compuestos") { ?>
     <script src="vistas/js/descuentos-compuestos.js?v=<?php echo rand(); ?>"></script>

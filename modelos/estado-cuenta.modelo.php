@@ -192,6 +192,46 @@ class ModeloEstadoCuenta
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    /** Clientes que entran en el reporte PDF: uno solo, o todos los activos del grupo. */
+    public static function mdlClientesReporte($tipo, $codigo)
+    {
+        $where = $tipo === "grupo" ? "TRIM(grupo) = TRIM(:codigo) AND estado = 1" : "codigo = :codigo";
+        $stmt = Conexion::conectar()->prepare(
+            "SELECT codigo, nombre, documento FROM clientesjf WHERE $where ORDER BY nombre"
+        );
+        $stmt->bindValue(":codigo", $codigo, PDO::PARAM_STR);
+        $stmt->execute();
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** Cargos y abonos de los clientes, en orden de fecha. */
+    public static function mdlMovimientosReporte(array $codigos)
+    {
+        if (count($codigos) === 0) {
+            return array();
+        }
+        $in = implode(",", array_fill(0, count($codigos), "?"));
+        $stmt = Conexion::conectar()->prepare(
+            "SELECT id, cliente, tipo_doc, num_cta, cod_pago, doc_origen, fecha, fecha_ven,
+                    monto, saldo, estado, tip_mov, notas
+             FROM cuenta_ctejf
+             WHERE cliente IN ($in)
+             ORDER BY fecha, id"
+        );
+        $stmt->execute(array_values($codigos));
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** codigo => descripción de tipo_pagosjf. */
+    public static function mdlTiposPago()
+    {
+        $stmt = Conexion::conectar()->query("SELECT codigo, descripcion FROM tipo_pagosjf");
+
+        return $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+    }
+
     public static function mdlCancelaciones($tipoDoc, $numCta)
     {
         $stmt = Conexion::conectar()->prepare(

@@ -141,7 +141,7 @@
         $("#ecEmpty").removeClass("hidden");
         $("#ecContenido").addClass("hidden");
         $("#ecPanelDocs").addClass("hidden");
-                $("#btnEcPagos").prop("disabled", true);
+        $("#btnEcPagos, #btnEcReporte").prop("disabled", true);
         $("#btnEcSoloLocal, #btnEcTodoGrupo").addClass("hidden");
         destruirTablaDocs();
         state.modo = null;
@@ -157,7 +157,7 @@
     function showContent() {
         $("#ecEmpty").addClass("hidden");
         $("#ecContenido").removeClass("hidden");
-        $("#btnEcPagos").prop("disabled", false);
+        $("#btnEcPagos, #btnEcReporte").prop("disabled", false);
     }
 
     var RIESGO_LABEL = {
@@ -754,13 +754,51 @@
         });
     });
 
-    $("#btnEcPagos").on("click", function () {
-        var tipo = "cliente";
-        var codigo = state.cliente || state.origenCliente;
+    /** Lo que se está viendo: el grupo completo o un solo cliente. */
+    function seleccionActual() {
         if (state.modo === "grupo" && state.grupo && !state.soloLocal) {
-            tipo = "grupo";
-            codigo = state.grupo;
+            return { tipo: "grupo", codigo: state.grupo };
         }
+        return { tipo: "cliente", codigo: state.cliente || state.origenCliente };
+    }
+
+    $("#btnEcReporte").on("click", function () {
+        var sel = seleccionActual();
+        if (!sel.codigo) return;
+        // Solo tiene sentido en un grupo, que puede tener clientes que ya no se usan
+        $("#ecReporteSinCuentaWrap").toggleClass("hidden", sel.tipo !== "grupo");
+        $("#ecReporteSinCuenta").prop("checked", false);
+        $("#modalEcReporteSub").text($("#ecSnapTitulo").text());
+        $("#modalEcReporte").modal("show");
+    });
+
+    $("#btnEcGenerarReporte").on("click", function () {
+        var sel = seleccionActual();
+        var desde = $("#ecReporteDesde").val();
+        var hasta = $("#ecReporteHasta").val();
+        if (!sel.codigo) return;
+        if (!desde || !hasta || desde > hasta) {
+            alert("Revise el rango de fechas.");
+            return;
+        }
+        window.open(
+            "ajax/cuentas-corrientes/estado-cuenta.pdf.php?" +
+                $.param({
+                    tipo: sel.tipo,
+                    codigo: sel.codigo,
+                    desde: desde,
+                    hasta: hasta,
+                    sin_cuenta: $("#ecReporteSinCuenta").prop("checked") ? 1 : 0,
+                }),
+            "_blank"
+        );
+        $("#modalEcReporte").modal("hide");
+    });
+
+    $("#btnEcPagos").on("click", function () {
+        var sel = seleccionActual();
+        var tipo = sel.tipo;
+        var codigo = sel.codigo;
         if (!codigo) return;
 
         $("#modalEcPagosSub").text(
