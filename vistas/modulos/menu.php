@@ -1561,7 +1561,7 @@
             }
             ?>
 
-            <!-- Comprobantes especiales: gratuitas (usuarios autorizados) y Exportación (módulo de facturación) -->
+            <!-- Comprobantes especiales: gratuitas y Exportación (módulo de facturación) -->
             <?php
             $menuCeGratuitas = ControladorComprobantesEspeciales::puedeUsar();
             $menuCeExportacion = class_exists("ControladorExportacion") && ControladorExportacion::puedeUsar();

@@ -144,18 +144,13 @@ class ControladorComprobantesEspeciales
         return array("C62" => "Pieza (C62)", "NIU" => "Unidad (NIU)", "ZZ" => "Servicio (ZZ)", "KGM" => "Kilogramo (KGM)", "BX" => "Caja (BX)");
     }
 
-    /**
-     * Solo los usuarios listados (por id de sesión). Se puede definir
-     * COMPROBANTES_ESPECIALES_USUARIOS en config.php, p. ej. array("70"). Por defecto los mismos
-     * usuarios que corrigen correlativos en Guías manuales.
-     */
+    /** Acceso: quien tiene el módulo de facturación. */
     public static function puedeUsar()
     {
-        if (!isset($_SESSION["iniciarSesion"]) || $_SESSION["iniciarSesion"] !== "ok" || !isset($_SESSION["id"])) {
+        if (!isset($_SESSION["iniciarSesion"]) || $_SESSION["iniciarSesion"] !== "ok") {
             return false;
         }
-        $permitidos = defined("COMPROBANTES_ESPECIALES_USUARIOS") ? COMPROBANTES_ESPECIALES_USUARIOS : array("70", "6");
-        return in_array((string) $_SESSION["id"], array_map("strval", $permitidos), true);
+        return isset($_SESSION["facturacion"]) && (string) $_SESSION["facturacion"] === "1";
     }
 
     private static function t($v, $max = 0)

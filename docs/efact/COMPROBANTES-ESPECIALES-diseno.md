@@ -5,7 +5,7 @@
 **Estado:** **implementado.** **Boleta gratuita validada con éxito por eFact** (20-nov-2026; `pruebas-comprobantes-especiales/REGISTRO.md`). Pendiente prueba de **factura** FG01 y decisiones §9 / pendientes contables.
 
 **Implementado:** `docs/sql/comprobantes-especiales.sql`, `modelos/comprobantes-especiales.modelo.php`, `controladores/comprobantes-especiales.controlador.php`, `ajax/comprobantes-especiales.ajax.php`, vistas `comprobantes-especiales.php` / `comprobantes-especiales-crear.php`, `vistas/js/comprobantes-especiales.js`, `vistas/reportes_ticket/impresion_comprobante_especial_html.php` y `impresion_comprobante_especial.php` y cableado en `index.php`, `plantilla.php`, `menu.php`.
-**Diferencias frente al diseño:** (1) los ítems son solo manuales (sin buscador de artículos); (2) acceso por `COMPROBANTES_ESPECIALES_USUARIOS` (id de sesión), por defecto 70 y 6; (3) inafecto desactivado salvo `GRATUITAS_PERMITE_INAFECTO`; (4) se agregó el estado `BAJA` (registro manual de que se dio de baja en eFact); (5) el total en letras del obsequio es fijo "CERO Y 00/100 SOLES" — **no** se modificó `convertir()` del flujo normal; (6) series provisionales BG01 / FG01; (7) máximo 7 días de antigüedad en la fecha de emisión.
+**Diferencias frente al diseño:** (1) los ítems son solo manuales (sin buscador de artículos); (2) acceso para todo usuario con permiso de facturación; (3) inafecto desactivado salvo `GRATUITAS_PERMITE_INAFECTO`; (4) se agregó el estado `BAJA` (registro manual de que se dio de baja en eFact); (5) el total en letras del obsequio es fijo "CERO Y 00/100 SOLES" — **no** se modificó `convertir()` del flujo normal; (6) series provisionales BG01 / FG01; (7) máximo 7 días de antigüedad en la fecha de emisión.
 **Base técnica:** `ITEMS-GRATUITOS-obsequios-analisis.md` (brechas y reglas del manual Legacy CSV 2.1).
 **Pendientes (cuenta por cobrar, factura FG01, registro de ventas, SISCONT):** `COMPROBANTES-ESPECIALES-pendientes.md`.
 **Patrón a copiar:** `GRE-manual-diseno.md` (módulo aislado, tablas propias, CSV propio, misma carpeta de salida).
@@ -264,7 +264,7 @@ Se acordó **no hacer un módulo por cada tipo de comprobante** ni llamarlo "Obs
 - `armarLineas()` **despacha por tipo** a `lineas<Tipo>()` (hoy `lineasGratuita`). La estructura base del CSV (9 filas, `FF00FF`, columnas) es común; cada tipo declara solo lo que cambia (como la tabla de §2c). Un tipo sin generador falla con mensaje claro.
 - Verificado: el CSV de la gratuita no cambió con la reestructuración (solo la etiqueta de FILA 7 columna E: "GRATUITA <categoría>").
 - Instalación nueva: `docs/sql/comprobantes-especiales.sql`. Si ya se había ejecutado la versión anterior (tablas `obsequio*`): `docs/sql/comprobantes-especiales-migracion.sql` (una sola vez; conserva datos).
-- Constantes opcionales en `config.php`: `COMPROBANTES_ESPECIALES_USUARIOS` (ids con acceso; por defecto 70 y 6) y `GRATUITAS_PERMITE_INAFECTO` (sin IGV; desactivado).
+- Acceso: permiso de facturación. Constante opcional en `config.php`: `GRATUITAS_PERMITE_INAFECTO` (sin IGV; desactivado).
 - **Prueba eFact (20-nov-2026):** boleta GRATUITA (BG01, afectación 16) **validada con éxito**; sin cambio de CSV. Pendiente factura FG01. Ver `pruebas-comprobantes-especiales/REGISTRO.md`.
 
 **Para agregar un tipo nuevo (cuando lo pidan):**

@@ -8,10 +8,7 @@ Rama `joel`. Nada de esto toca el flujo de ventas. **Probar siempre con una seri
 1. Base de datos:
    - **Instalación nueva:** ejecutar `docs/sql/comprobantes-especiales.sql` (tablas `comp_especialjf`, `comp_especial_detjf`, `comp_especial_seriejf` y series BG01 / FG01).
    - **Si ya habías ejecutado la versión anterior** (tablas `obsequio*`): ejecutar solo `docs/sql/comprobantes-especiales-migracion.sql` (una vez; renombra y conserva datos). **No ejecutar los dos.**
-2. Acceso: el módulo solo aparece para los usuarios listados. Por defecto son los ids **70 y 6** (los mismos que corrigen correlativos en Guías manuales). Para dejar **solo tu usuario**, agregar en `controladores/config.php` (no versionado aquí):
-   ```php
-   define("COMPROBANTES_ESPECIALES_USUARIOS", array("TU_ID"));   // id de sesión ($_SESSION["id"])
-   ```
+2. Acceso: el módulo aparece para todos los usuarios con permiso de **facturación**.
 3. Verificar que `BG01` y `FG01` no estén en uso por otra serie del sistema/eFact.
 4. El inafecto (sin IGV) está **desactivado**. Solo se activa con `define("GRATUITAS_PERMITE_INAFECTO", true);` y confirmación escrita de Contabilidad.
 5. Correlativo: vive en `comp_especial_seriejf.correlativo` (último usado). **No reiniciar** si el número ya llegó a eFact.
