@@ -2,7 +2,7 @@
 
 **Emisor:** Corporación Vasco S.A.C. — RUC 20513613939  
 **Fecha:** 14 de diciembre de 2026  
-**Estado:** Fase 1 en curso — vista + maestro por modelo  
+**Estado:** Fase 1 hecha · Fase 2 cableada con kill switch OFF  
 **Corte operativo:** 1 de enero de 2027 (validación estricta error 3496)
 
 ---
@@ -126,7 +126,7 @@ Validación al guardar: exactamente 8 dígitos numéricos y pertenencia a la lis
 | NC / ND | Sin cat. 25 | Misma resolución en ítems de producto |
 | Comprobantes especiales (productos Vasco) | Código libre col. S | Cat. 25 desde maestro si el ítem es modelo; si texto libre → vacío |
 
-Flag opcional `FE_ENVIAR_CAT25` (default ON desde el corte): permite apagar el envío en pruebas sin borrar maestros.
+Kill switch `FE_ENVIAR_CAT25` en `controladores/config.php` (hoy **false**): con OFF el CSV deja la columna R vacía y se pueden cargar maestros sin riesgo; con ON se envía el código efectivo y FX sin código se bloquea. Activar antes del 1-ene-2027.
 
 ---
 
@@ -150,15 +150,18 @@ Flag opcional `FE_ENVIAR_CAT25` (default ON desde el corte): permite apagar el e
 
 **Probar:** menú Facturación → Códigos producto SUNAT; filtrar FAJA → `53102307`; override puntual.
 
-**Aún no:** emisión CSV nacional/FX (Fase 2).
+### Fase 2 — Blindaje emisión (cableado; envío OFF hasta activar flag)
 
-### Fase 2 — Blindaje emisión
-- Resolver código en generación CSV (A, CSV nuevo FX, NC/ND).
-- Bloquear FX si falta código efectivo.
-- Nacional: enviar código si hay; si no, vacío.
-- Apagar / desviar envío por flujo viejo FX con “No encontrado”.
+**Hecho (con `FE_ENVIAR_CAT25=false` no cambia lo que eFact recibe):**
+- Helper único `resolverCodigoEfectivo` / `mapaCodigosCsvPorModelos` / `csvEntreMys`.
+- Columna R en nacional (`ctrGenerarFEFacBolA`), NC productos, FX legado B, CSV nuevo FX, especiales si el ítem es modelo.
+- FX viejo ya no manda `"No encontrado"` (vacío con flag OFF; código válido con ON).
+- `ctrEnviar` FX bloquea si flag ON y falta código.
+- Pantalla Códigos producto SUNAT muestra si el envío está ON/OFF.
 
-**Prueba:** boleta de prueba + FX de prueba en eFact; XML con `ItemClassificationCode` correcto; un caso sin mapeo no manda basura.
+**Pendiente operativo:** poner `FE_ENVIAR_CAT25` en `true` tras validar en eFact; checklist 1-ene.
+
+**Prueba con flag ON:** boleta + FX en eFact; XML con `ItemClassificationCode` correcto; un caso sin mapeo no manda basura.
 
 ### Fase 3 — Operación
 - Checklist 1-ene-2027.

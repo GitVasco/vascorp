@@ -460,12 +460,34 @@ class ControladorComprobantesEspeciales
         $lineas = array($fila1, $fila2, $fila3, $fila4, $fila5, $fila6, $fila7);
 
         // Ítems — mismas columnas que mdlFEFacturaDetA; cambian E, G, H, I, J, K, L, M, T, U, W, X, AP
+        // R = Cat. 25 solo si FE_ENVIAR_CAT25 y el código del ítem es un modelo conocido.
+        $codigosItem = array();
+        foreach ($g["items"] as $it) {
+            $codigosItem[] = isset($it["codigo"]) ? $it["codigo"] : "";
+        }
+        $mapaCat25 = array();
+        if (!function_exists("feEnviarCat25Activa")) {
+            $cfg = __DIR__ . "/config.php";
+            if (is_file($cfg)) {
+                require_once $cfg;
+            }
+        }
+        if (function_exists("feEnviarCat25Activa") && feEnviarCat25Activa()) {
+            if (!class_exists("ModeloExportacion")) {
+                require_once __DIR__ . "/../modelos/exportacion.modelo.php";
+            }
+            if (!class_exists("ControladorExportacion")) {
+                require_once __DIR__ . "/exportacion.controlador.php";
+            }
+            $mapaCat25 = ControladorExportacion::mapaCodigosCsvPorModelos($codigosItem);
+        }
         $i = 0;
         foreach ($g["items"] as $it) {
             $i++;
             $vv = self::m($it["valor_venta"]);
             $igvL = $gravado ? self::m($it["igv_informativo"]) : "0.00";
-            $lineas[] = self::fila(63, array(
+            $mod = trim((string) (isset($it["codigo"]) ? $it["codigo"] : ""));
+            $campos = array(
                 "A" => $i, "B" => $it["unidad_cod"],
                 "C" => number_format((float) $it["cantidad"], 3, ".", ""),
                 "D" => $it["descripcion"],
@@ -477,7 +499,11 @@ class ControladorComprobantesEspeciales
                 "T" => "0.00", "U" => $vv,
                 "X" => $vv,
                 "AP" => "0.00",
-            ));
+            );
+            if ($mod !== "" && isset($mapaCat25[$mod]) && $mapaCat25[$mod] !== "") {
+                $campos["R"] = $mapaCat25[$mod];
+            }
+            $lineas[] = self::fila(63, $campos);
         }
         $lineas[] = "FF00FF";
         return array("lineas" => $lineas, "nombre" => self::RUC_EMISOR . "-" . $g["tipo_doc"] . "-" . $docCsv);

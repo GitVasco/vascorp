@@ -58,6 +58,14 @@
             (ambos se pueden facturar). Por defecto cada modelo usa el recomendado según su <b>tipo</b>.
         </div>
 
+        <div class="alert alert-warning" id="cpsEnvioOff" style="display:none;margin-bottom:12px">
+            <b>Envío a eFact apagado</b> (<code>FE_ENVIAR_CAT25=false</code>): pueden cargar y revisar códigos aquí;
+            el CSV <b>no manda</b> Catálogo 25 todavía. Activar en <code>controladores/config.php</code> antes del 1-ene-2027.
+        </div>
+        <div class="alert alert-success" id="cpsEnvioOn" style="display:none;margin-bottom:12px">
+            <b>Envío a eFact activo</b>: el código efectivo de cada modelo va en la columna R del CSV.
+        </div>
+
         <div class="alert alert-warning" id="cpsSinColumna" style="display:none">
             Falta la columna <code>modelojf.cod_producto_sunat</code>. Ejecutar
             <code>docs/sql/catalogo25-fase1-modelo.sql</code> antes de guardar overrides.

@@ -357,6 +357,9 @@
             catalogo25 = r.catalogo || {};
             puedeEditar = !!r.puede_editar;
             tieneColumna = !!r.tiene_columna;
+            var envioOn = !!r.enviar_cat25;
+            $("#cpsEnvioOff").toggle(!envioOn);
+            $("#cpsEnvioOn").toggle(envioOn);
             $("#cpsSinColumna").toggle(!tieneColumna);
             if (!puedeEditar) {
                 $("#cpsModelosAyuda").text("Solo lectura: para editar se necesita el permiso de precios de modelos (ficha_modelos → precios).");

@@ -458,6 +458,18 @@ class ControladorExportacion
         if (empty($csv["ok"])) {
             return $csv;
         }
+        // Con Cat. 25 activo no se envía FX si algún ítem quedaría sin código válido.
+        if (self::feEnviarCat25Activa() && !empty($csv["avisos"])) {
+            foreach ($csv["avisos"] as $av) {
+                if (stripos($av, "sin código de producto SUNAT") !== false) {
+                    return array(
+                        "ok" => false,
+                        "msg" => "No se envió: falta código Cat. 25 en uno o más modelos. Revise Facturación → Códigos producto SUNAT. " . $av,
+                        "avisos" => $csv["avisos"],
+                    );
+                }
+            }
+        }
         if (!defined("ORIGEN") || !defined("DESTINO_INVOICE")) {
             return array("ok" => false, "msg" => "Falta configurar las carpetas de eFact (config.php).");
         }
@@ -693,31 +705,33 @@ class ControladorExportacion
             self::v($d, "e8") . ',' . self::v($d, "f8") . ',' . self::v($d, "g8") . ',,,,,,';
 
         $lineas = array($fila1, $fila2, $fila3, $fila5, $fila6, $fila7, $fila8);
-        $mapaCodigos = $nuevo ? ModeloExportacion::mdlMapaPartidas() : array();
+        $modelosDet = array();
+        foreach ($det as $r) {
+            $modelosDet[] = self::v($r, "s9");
+        }
+        $mapaCodigos = self::mapaCodigosCsvPorModelos($modelosDet);
         $sinCodigo = array();
+        $enviarCat25 = self::feEnviarCat25Activa();
 
         foreach ($det as $i => $r) {
-            if ($nuevo) {
-                $linea = self::v($r, "linea");
-                $codigo = isset($mapaCodigos[$linea]) ? $mapaCodigos[$linea] : "";
-                if ($codigo === "") {
-                    $sinCodigo[$linea] = true;
-                }
-            } else {
-                // Hoy $codigo_arancel no está definido dentro de ctrGenerarFEFacBolB (config.php ya se cargó desde el modelo).
-                $codigo = "No encontrado";
+            $modelo = self::v($r, "s9");
+            $codigo = isset($mapaCodigos[$modelo]) ? $mapaCodigos[$modelo] : "";
+            // Con flag OFF la R va vacía (nunca "No encontrado"). Con ON, aviso si falta.
+            if ($enviarCat25 && $codigo === "") {
+                $etiqueta = $modelo !== "" ? $modelo : ("línea " . self::v($r, "linea"));
+                $sinCodigo[$etiqueta] = true;
             }
             $lineas[] = ($i + 1) . ',' . self::v($r, "b9") . ',' . self::v($r, "c9") . ',' . self::v($r, "d9") . ',' .
                 self::v($r, "e9") . ',' . self::v($r, "f9") . self::comas('f', 'i') .
                 self::v($r, "i9") . ',' . self::v($r, "j9") . ',' . self::v($r, "k9") . ',' . self::v($r, "l9") . ',' .
-                self::v($r, "m9") . self::comas('m', 'r') . $codigo . ',' . self::v($r, "s9") . ',' . self::v($r, "t9") . ',' .
+                self::v($r, "m9") . self::csvEntreMys($codigo) . self::v($r, "s9") . ',' . self::v($r, "t9") . ',' .
                 self::v($r, "u9") . self::comas('u', 'w') . self::v($r, "w9") . ',' . self::v($r, "x9") . self::comas('x', 'ak') .
                 self::v($r, "ak9") . ',' . self::v($r, "al9") . self::comas('al', 'ap') . self::v($r, "ap9") . self::comas('ap', 'ar');
         }
         $lineas[] = "FF00FF";
 
         if (count($sinCodigo)) {
-            $avisos[] = "Líneas sin código de producto SUNAT (va vacío): " . implode(", ", array_keys($sinCodigo)) . ".";
+            $avisos[] = "Modelos sin código de producto SUNAT (Cat. 25): " . implode(", ", array_keys($sinCodigo)) . ".";
         }
 
         return array(
@@ -1075,6 +1089,95 @@ class ControladorExportacion
         }
 
         return array("codigo" => "", "origen" => "");
+    }
+
+    /** Kill switch FE_ENVIAR_CAT25 (config.php). */
+    public static function feEnviarCat25Activa()
+    {
+        if (function_exists("feEnviarCat25Activa")) {
+            return feEnviarCat25Activa();
+        }
+        return defined("FE_ENVIAR_CAT25") && FE_ENVIAR_CAT25;
+    }
+
+    /**
+     * Código efectivo Cat. 25 (sin mirar el kill switch).
+     * NULL override → recomendado; '' → vacío; 8 dígitos → override.
+     * Nunca inventa ni acepta basura fuera del catálogo corto.
+     */
+    public static function resolverCodigoEfectivo($raw, $linea, $tipo, $nombre = "", $marca = "")
+    {
+        if ($raw === null) {
+            $rec = self::resolverRecomendado($linea, $tipo, $nombre, $marca);
+            $codigo = isset($rec["codigo"]) ? $rec["codigo"] : "";
+        } elseif (trim((string) $raw) === "") {
+            $codigo = "";
+        } else {
+            $codigo = preg_replace('/[^0-9]/', '', (string) $raw);
+        }
+        if ($codigo === "" || strlen($codigo) !== 8) {
+            return "";
+        }
+        $cat = self::catalogo25Intima();
+        return isset($cat[$codigo]) ? $codigo : "";
+    }
+
+    /**
+     * Mapa modelo → código a poner en columna R del CSV.
+     * Con FE_ENVIAR_CAT25=false todos salen vacíos.
+     * @param array $modelos
+     * @return array
+     */
+    public static function mapaCodigosCsvPorModelos($modelos)
+    {
+        $out = array();
+        $lista = array();
+        foreach ((array) $modelos as $m) {
+            $m = trim((string) $m);
+            if ($m !== "") {
+                $lista[$m] = true;
+            }
+        }
+        $keys = array_keys($lista);
+        if (!self::feEnviarCat25Activa()) {
+            foreach ($keys as $m) {
+                $out[$m] = "";
+            }
+            return $out;
+        }
+        $datos = ModeloExportacion::mdlMapaDatosCat25($keys);
+        foreach ($keys as $m) {
+            if (!isset($datos[$m])) {
+                $out[$m] = "";
+                continue;
+            }
+            $d = $datos[$m];
+            $out[$m] = self::resolverCodigoEfectivo(
+                $d["cod_producto_sunat"],
+                $d["linea"],
+                $d["tipo"],
+                $d["nombre"],
+                $d["marca"]
+            );
+        }
+        return $out;
+    }
+
+    /**
+     * Fragmento CSV entre col. M y S: vacío (,,,,,,) o código en R (,,,,,{cod},).
+     * Uso: $m9 . ControladorExportacion::csvEntreMys($codigo) . $s9
+     */
+    public static function csvEntreMys($codigo)
+    {
+        $c = preg_replace('/[^0-9]/', '', (string) $codigo);
+        if (strlen($c) !== 8) {
+            return ",,,,,,";
+        }
+        $cat = self::catalogo25Intima();
+        if (!isset($cat[$c])) {
+            return ",,,,,,";
+        }
+        return ",,,,," . $c . ",";
     }
 
     /**

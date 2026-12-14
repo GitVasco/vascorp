@@ -116,6 +116,7 @@ switch ($accion) {
             "ok" => true,
             "tiene_columna" => ModeloExportacion::mdlTieneCodProductoSunat(),
             "puede_editar" => ControladorExportacion::puedeEditarPrecios(),
+            "enviar_cat25" => ControladorExportacion::feEnviarCat25Activa(),
             "catalogo" => ControladorExportacion::catalogo25Intima(),
             "catalogo_uso" => ControladorExportacion::catalogo25Uso(),
             "datos" => $pack["modelos"],

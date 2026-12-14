@@ -40,6 +40,43 @@ class ControladorFacturacion
     }
 
     /*
+     * Catálogo 25: cargar exportacion solo si hace falta al emitir CSV.
+     */
+    static private function ensureCat25()
+    {
+        if (!class_exists("ModeloExportacion")) {
+            require_once __DIR__ . "/../modelos/exportacion.modelo.php";
+        }
+        if (!class_exists("ControladorExportacion")) {
+            require_once __DIR__ . "/exportacion.controlador.php";
+        }
+    }
+
+    /*
+     * Mapa modelo → código Cat. 25 para un detalle (respeta FE_ENVIAR_CAT25).
+     */
+    static private function mapaCat25DesdeDetalle($datosD, $campoModelo = "s9")
+    {
+        self::ensureCat25();
+        $modelos = array();
+        foreach ((array) $datosD as $row) {
+            if (isset($row[$campoModelo])) {
+                $modelos[] = $row[$campoModelo];
+            }
+        }
+        return ControladorExportacion::mapaCodigosCsvPorModelos($modelos);
+    }
+
+    /*
+     * Fragmento CSV entre M y S (columna R = Cat. 25 o vacío).
+     */
+    static private function csvEntreMysCat25($codigo)
+    {
+        self::ensureCat25();
+        return ControladorExportacion::csvEntreMys($codigo);
+    }
+
+    /*
      * Retención IGV Legacy FILA 1: BP (base), BQ (factor), BR (monto).
      * Solo factura (01), no exportación, cliente con agente_retencion=1 y flag activo.
      * Base = total precio de venta (BJ); factor = FE_CSV_RETENCION_FACTOR (0.03).
@@ -2433,8 +2470,12 @@ class ControladorFacturacion
 
             $datosD = ModeloFacturacion::mdlFEFacturaDet($_POST["tipo"], $_POST["documento"]);
             //var_dump($datosD);
+            $mapaCat25 = self::mapaCat25DesdeDetalle($datosD);
 
             foreach ($datosD as $key => $value) {
+                $mod = trim((string) $value["s9"]);
+                $cod25 = isset($mapaCat25[$mod]) ? $mapaCat25[$mod] : "";
+                $entreMys = self::csvEntreMysCat25($cod25);
 
                 if ($key < count($datosD) - 1) {
 
@@ -2448,7 +2489,7 @@ class ControladorFacturacion
                         $value["j9"] . ',' .
                         $value["k9"] . ',' .
                         $value["l9"] . ',' .
-                        $value["m9"] . ',,,,,,' .
+                        $value["m9"] . $entreMys .
                         $value["s9"] . ',' .
                         $value["t9"] . ',' .
                         $value["u9"] . ',,,,,,,,,,,,,,,,' .
@@ -2467,7 +2508,7 @@ class ControladorFacturacion
                         $value["j9"] . ',' .
                         $value["k9"] . ',' .
                         $value["l9"] . ',' .
-                        $value["m9"] . ',,,,,,' .
+                        $value["m9"] . $entreMys .
                         $value["s9"] . ',' .
                         $value["t9"] . ',' .
                         $value["u9"] . ',,,,,,,,,,,,,,,,' .
@@ -2670,8 +2711,11 @@ class ControladorFacturacion
                 ModeloFacturacion::mdlFEFacturaDetA($_POST["tipo"], $_POST["documento"]) :
                 ModeloFacturacion::mdlFEFacturaDetAExportacion($_POST["tipo"], $_POST["documento"]);
             //var_dump($datosD);
+            $mapaCat25 = self::mapaCat25DesdeDetalle($datosD);
 
             foreach ($datosD as $key => $value) {
+                $mod = trim((string) $value["s9"]);
+                $cod25 = isset($mapaCat25[$mod]) ? $mapaCat25[$mod] : "";
                 $fila = ($key + 1) . ',' .
                     $value["b9"] . ',' .
                     $value["c9"] . ',' .
@@ -2682,7 +2726,7 @@ class ControladorFacturacion
                     $value["j9"] . ',' .
                     $value["k9"] . ',' .
                     $value["l9"] . ',' .
-                    $value["m9"] . ',,,,,,' .
+                    $value["m9"] . self::csvEntreMysCat25($cod25) .
                     $value["s9"] . ',' .
                     $value["t9"] . ',' .
                     $value["u9"] . ',,,' .
@@ -2817,22 +2861,14 @@ class ControladorFacturacion
             fwrite($fp, $fila7 . PHP_EOL);
             fwrite($fp, $fila8 . PHP_EOL);
 
-            // FILA 9
+            // FILA 9 — Cat. 25 por modelo (FE_ENVIAR_CAT25); nunca "No encontrado"
             $datosD = ModeloFacturacion::mdlFEFacturaDetAExportacion($_POST["documento"]);
             require_once("config.php");
+            $mapaCat25 = self::mapaCat25DesdeDetalle($datosD);
 
             foreach ($datosD as $key => $value) {
-
-
-                // Verificar si el tipo de producto existe en el arreglo $codigo_arancel
-                if (array_key_exists($value["linea"], $codigo_arancel)) {
-                    // Obtener el código arancelario basado en el tipo de producto
-                    $codigo = $codigo_arancel[$value["linea"]];
-                    // $codigo = "";
-                } else {
-                    // Manejar el caso en que el tipo de producto no se encuentre en el arreglo
-                    $codigo = "No encontrado"; // O cualquier otro manejo de error que prefieras
-                }
+                $mod = trim((string) $value["s9"]);
+                $codigo = isset($mapaCat25[$mod]) ? $mapaCat25[$mod] : "";
 
                 $fila = ($key + 1) . ',' .
                     $value["b9"] . ',' .
@@ -2844,8 +2880,7 @@ class ControladorFacturacion
                     $value["j9"] . ',' .
                     $value["k9"] . ',' .
                     $value["l9"] . ',' .
-                    $value["m9"] . self::calcularComas('m', 'r') .
-                    $codigo . ',' .
+                    $value["m9"] . self::csvEntreMysCat25($codigo) .
                     $value["s9"] . ',' .
                     $value["t9"] . ',' .
                     $value["u9"] . self::calcularComas('u', 'w') .
@@ -3013,8 +3048,12 @@ class ControladorFacturacion
 
                 $datosD = ModeloFacturacion::mdlFENCDetA($_POST["tipo"], $_POST["documento"]);
                 //var_dump($datosD);
+                $mapaCat25 = self::mapaCat25DesdeDetalle($datosD);
 
                 foreach ($datosD as $key => $value) {
+                    $mod = trim((string) $value["s9"]);
+                    $cod25 = isset($mapaCat25[$mod]) ? $mapaCat25[$mod] : "";
+                    $entreMys = self::csvEntreMysCat25($cod25);
 
                     if ($key < count($datosD) - 1) {
 
@@ -3028,7 +3067,7 @@ class ControladorFacturacion
                             trim($value["j9"]) . ',' .
                             trim($value["k9"]) . ',' .
                             trim($value["l9"]) . ',' .
-                            trim($value["m9"]) . ',,,,,,' .
+                            trim($value["m9"]) . $entreMys .
                             trim($value["s9"]) . ',' .
                             trim($value["t9"]) . ',' .
                             trim($value["u9"]) . ',,,' .
@@ -3047,7 +3086,7 @@ class ControladorFacturacion
                             trim($value["j9"]) . ',' .
                             trim($value["k9"]) . ',' .
                             trim($value["l9"]) . ',' .
-                            trim($value["m9"]) . ',,,,,,' .
+                            trim($value["m9"]) . $entreMys .
                             trim($value["s9"]) . ',' .
                             trim($value["t9"]) . ',' .
                             trim($value["u9"]) . ',,,' .

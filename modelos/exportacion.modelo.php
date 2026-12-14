@@ -638,4 +638,52 @@ class ModeloExportacion
         }
         return array("actualizados" => $n, "omitidos" => $omitidos);
     }
+
+    /**
+     * Datos mínimos para resolver Cat. 25 al emitir CSV.
+     * @param array $modelos códigos de modelo
+     * @return array mapa modelo => {linea,tipo,nombre,marca,cod_producto_sunat}
+     */
+    public static function mdlMapaDatosCat25($modelos)
+    {
+        $out = array();
+        if (!is_array($modelos) || !count($modelos)) {
+            return $out;
+        }
+        $limpios = array();
+        foreach ($modelos as $m) {
+            $m = trim((string) $m);
+            if ($m !== "") {
+                $limpios[$m] = true;
+            }
+        }
+        $lista = array_keys($limpios);
+        if (!count($lista)) {
+            return $out;
+        }
+        $col = self::mdlTieneCodProductoSunat()
+            ? "t.cod_producto_sunat"
+            : "NULL AS cod_producto_sunat";
+        $phold = implode(",", array_fill(0, count($lista), "?"));
+        $sql = "SELECT TRIM(t.modelo) AS modelo, t.linea, t.tipo, t.nombre, m.marca, $col
+                FROM modelojf t
+                LEFT JOIN marcasjf m ON m.id = t.id_marca
+                WHERE TRIM(t.modelo) IN ($phold)";
+        $stmt = Conexion::conectar()->prepare($sql);
+        foreach ($lista as $i => $mod) {
+            $stmt->bindValue($i + 1, $mod, PDO::PARAM_STR);
+        }
+        $stmt->execute();
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $key = trim((string) $row["modelo"]);
+            $out[$key] = array(
+                "linea" => isset($row["linea"]) ? $row["linea"] : "",
+                "tipo" => isset($row["tipo"]) ? $row["tipo"] : "",
+                "nombre" => isset($row["nombre"]) ? $row["nombre"] : "",
+                "marca" => isset($row["marca"]) ? $row["marca"] : "",
+                "cod_producto_sunat" => array_key_exists("cod_producto_sunat", $row) ? $row["cod_producto_sunat"] : null,
+            );
+        }
+        return $out;
+    }
 }
