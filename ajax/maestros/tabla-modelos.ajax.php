@@ -24,6 +24,8 @@ class TablaModelos
             && usuarioPuedeVerModulo("gestion_comercial", "ficha_modelos");
         $puedeVerPrecios = function_exists("usuarioPuedeModulo")
             && usuarioPuedeModulo("gestion_comercial", "ficha_modelos", "precios");
+        $puedeEliminar = function_exists("usuarioPuedeModulo")
+            && usuarioPuedeModulo("gestion_comercial", "ficha_modelos", "eliminar");
         $item = null;
         $valor = null;
 
@@ -65,7 +67,11 @@ class TablaModelos
                 $botonPrecios = $puedeVerPrecios
                     ? "<button class='btn btn-xs btnVerPrecio' modelo='" . $modelos[$i]["modelo"] . "'  descripcion = '" . $modelos[$i]["nombre"] . "' style='background:gray' data-toggle='modal' data-target='#modalVerPrecio'><i class='fa fa-money'></i></button>"
                     : "";
-                $botones =  "<div class='btn-group'><button class='btn btn-xs btn-primary btnVerModelo' modelo='" . $modelos[$i]["modelo"] . "' data-toggle='modal' data-target='#modalVerModelo'><i class='fa fa-eye'></i></button><button class='btn btn-xs btn-warning btnEditarModelo' modelo='" . $modelos[$i]["modelo"] . "' data-toggle='modal' data-target='#modalEditarModelo'><i class='fa fa-pencil'></i></button><button class='btn btn-xs btn-danger btnEliminarModelo' idModelo='" . $modelos[$i]["id_modelo"] . "' modelo='" . $modelos[$i]["modelo"] . "' imagen='" . $modelos[$i]["imagen"] . "'><i class='fa fa-times'></i></button><button class='btn btn-xs btn-default  btnReporteOM' title='Reporte Operaciones por modelo' codigo='" . $modelos[$i]["modelo"] . "' style='border:green 1px solid'><img src='vistas/img/plantilla/excel.png' width='17px'></button><button class='btn btn-xs btn-info btnGenerarArticulo' modelo='" . $modelos[$i]["modelo"] . "' title='Agregar color / talla'><i class='fa fa-plus'></i></button>" . $botonPrecios . "</div>";
+                $botonEliminar = $puedeEliminar
+                    ? "<button class='btn btn-xs btn-danger btnEliminarModelo' idModelo='" . $modelos[$i]["id_modelo"] . "' modelo='" . $modelos[$i]["modelo"] . "' imagen='" . $modelos[$i]["imagen"] . "' title='Eliminar'><i class='fa fa-times'></i></button>"
+                    : "";
+                $urlFicha = "index.php?ruta=ficha-modelo&amp;modelo=" . rawurlencode($modelos[$i]["modelo"]);
+                $botones =  "<div class='btn-group'><button class='btn btn-xs btn-primary btnVerModelo' modelo='" . $modelos[$i]["modelo"] . "' data-toggle='modal' data-target='#modalVerModelo'><i class='fa fa-eye'></i></button><a class='btn btn-xs btn-warning' href='" . $urlFicha . "' title='Editar ficha'><i class='fa fa-pencil'></i></a>" . $botonEliminar . "<button class='btn btn-xs btn-default  btnReporteOM' title='Reporte Operaciones por modelo' codigo='" . $modelos[$i]["modelo"] . "' style='border:green 1px solid'><img src='vistas/img/plantilla/excel.png' width='17px'></button><a class='btn btn-xs btn-info' href='" . $urlFicha . "#fm-variantes' title='Agregar color / talla'><i class='fa fa-plus'></i></a>" . $botonPrecios . "</div>";
                 if ($puedeVerFicha && strtoupper(trim($modelos[$i]["estado"])) === "ACTIVO") {
                     $enlaceFicha = "<a class='btn btn-xs btn-success' href='index.php?ruta=ficha-gerencial-modelos&amp;modelo="
                         . rawurlencode($modelos[$i]["modelo"])
@@ -91,17 +97,24 @@ class TablaModelos
                 }
 
                 $codUnidad = ControladorModelos::ctrCodUnidadModelo($modelos[$i]);
+                $esc = function ($s) {
+                    return str_replace(
+                        array("\\", '"', "\r", "\n", "\t"),
+                        array("\\\\", '\\"', " ", " ", " "),
+                        (string) $s
+                    );
+                };
 
                 $datosJson .= '[
             "' . ($i + 1) . '",
             "' . $imagen . '",
-            "' . $modelos[$i]["marca"] . '",
-            "' . $modelos[$i]["modelo"] . '",
-            "' . $modelos[$i]["nombre"] . '",
+            "' . $esc($modelos[$i]["marca"]) . '",
+            "' . $esc($modelos[$i]["modelo"]) . '",
+            "' . $esc($modelos[$i]["nombre"]) . '",
             "' . $estado . '",
-            "' . $modelos[$i]["tipo"] . '",
-            "' . $codUnidad . '",
-            "' . $modelos[$i]["linea"] . '",
+            "' . $esc($modelos[$i]["tipo"]) . '",
+            "' . $esc($codUnidad) . '",
+            "' . $esc($modelos[$i]["linea"]) . '",
             "' . $operaciones . '",
             "' . $botones . '"
             ],';

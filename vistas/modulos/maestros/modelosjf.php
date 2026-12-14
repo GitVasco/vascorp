@@ -24,11 +24,10 @@
 
       <div class="box-header with-border">
 
-        <button class="btn btn-primary" data-toggle="modal" data-target="#modalAgregarModelo">
+        <a class="btn btn-primary" href="index.php?ruta=ficha-modelo">
           <i class="fa fa-plus-square"></i>
             Agregar modelo
-
-        </button>
+        </a>
         <div class="pull-right">
           <button class="btn btn-outline-success btnReporteModelos" style="border:green 1px solid">
           <img src="vistas/img/plantilla/excel.png" width="20px"> Reporte Modelos  </button>

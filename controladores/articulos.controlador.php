@@ -168,37 +168,34 @@ class controladorArticulos
 	static public function ctrCrearArticuloModelo()
 	{
 
-		if (isset($_POST["nuevoModelo"])) {
+		// Ficha: listaVariantes; evitar choque con alta de modelo (también envía nuevoModelo)
+		if (isset($_POST["nuevoModelo"]) && isset($_POST["listaVariantes"])) {
 
-			if (preg_match('/^[a-zA-Z0-9ñÑáéíóúÁÉÍÓÚ ]+$/', $_POST["nuevoModelo"])) {
+			$codigoModelo = ControladorModelos::ctrMayus($_POST["nuevoModelo"]);
+			$nombreModelo = ControladorModelos::ctrMayus(isset($_POST["nuevaDescripcion"]) ? $_POST["nuevaDescripcion"] : "");
+			if (preg_match('/^[-\\(\\)\\=\\%\\&\\$\\;\\_\\*\\/\\#\\?\\¿\\!\\¡\\:\\,\\.\\0-9a-zA-ZñÑáéíóúüÁÉÍÓÚÜ ]{1,}$/', $codigoModelo)) {
 				$tablaModelo = "modelojf";
-				$valorModelo = $_SESSION["modelos"];
-				if (empty($_POST["descuentos"])) {
-					$descuentos = 0;
-				} else {
-					$descuentos = $_POST["descuentos"];
+				$valorModelo = $codigoModelo;
+				if (!empty($_SESSION["modelos"])) {
+					$valorSes = ControladorModelos::ctrMayus($_SESSION["modelos"]);
+					if ($valorSes !== "") {
+						$valorModelo = $valorSes;
+					}
 				}
-				if (empty($_POST["precios"])) {
-					$precios = 0;
-				} else {
-					$precios = $_POST["precios"];
-				}
-				if (empty($_POST["efectosDesc"])) {
-					$efectosDesc = 0;
-				} else {
-					$efectosDesc = $_POST["efectosDesc"];
-				}
-				if (empty($_POST["efectosIGV"])) {
-					$efectosIGV = 0;
-				} else {
-					$efectosIGV = $_POST["efectosIGV"];
+				// Conservar flags actuales (ya no se editan en la ficha)
+				$filaModelo = ControladorModelos::ctrMostrarModelos("modelo", $valorModelo);
+				if (!empty($filaModelo["modelo"])) {
+					$valorModelo = $filaModelo["modelo"];
+					if ($nombreModelo === "" && !empty($filaModelo["nombre"])) {
+						$nombreModelo = ControladorModelos::ctrMayus($filaModelo["nombre"]);
+					}
 				}
 				$datosModelo = array(
 					"modelo" => $valorModelo,
-					"descuentos" => $descuentos,
-					"precios" => $precios,
-					"efectos_desc" => $efectosDesc,
-					"efectos_igv" => $efectosIGV,
+					"descuentos" => !empty($filaModelo["descuentos"]) ? $filaModelo["descuentos"] : 0,
+					"precios" => !empty($filaModelo["precios"]) ? $filaModelo["precios"] : 0,
+					"efectos_desc" => !empty($filaModelo["efectos_desc"]) ? $filaModelo["efectos_desc"] : 0,
+					"efectos_igv" => !empty($filaModelo["efectos_igv"]) ? $filaModelo["efectos_igv"] : 0,
 					"articulos" => 1
 				);
 				ModeloModelos::mdlModeloPrecios($tablaModelo, $datosModelo);
@@ -235,17 +232,21 @@ class controladorArticulos
 					if (empty($value["codigo"]) || empty($value["cod_talla"])) {
 						continue;
 					}
-					$codigo = $_POST["nuevoModelo"] . $value["codigo"] . $value["cod_talla"];
+					$codColor = ControladorModelos::ctrMayus($value["codigo"]);
+					$nomColor = ControladorModelos::ctrMayus(isset($value["descripcion"]) ? $value["descripcion"] : "");
+					$codTalla = trim((string) $value["cod_talla"]);
+					$nomTalla = isset($value["talla"]) ? trim((string) $value["talla"]) : $codTalla;
+					$codigo = $valorModelo . $codColor . $codTalla;
 					$datos = array(
 						"id_marca" => $_POST["nuevaMarca"],
 						"marca" => $_POST["nuevaDescripcionMarca"],
-						"modelo" => $_POST["nuevoModelo"],
-						"descripcion" => $_POST["nuevaDescripcion"],
-						"cod_color" => $value["codigo"],
-						"cod_talla" => $value["cod_talla"],
+						"modelo" => $valorModelo,
+						"descripcion" => $nombreModelo !== "" ? $nombreModelo : $valorModelo,
+						"cod_color" => $codColor,
+						"cod_talla" => $codTalla,
 						"articulo" => $codigo,
-						"color" => $value["descripcion"],
-						"talla" => $value["talla"]
+						"color" => $nomColor,
+						"talla" => $nomTalla
 					);
 					$existeArticulo = ModeloArticulos::mdlMostrarArticulos($codigo);
 
@@ -279,38 +280,91 @@ class controladorArticulos
 					$tipo = $creados > 0 ? "warning" : "error";
 				}
 
+				$redirArt = "modelosjf";
+				if (!empty($_POST["volverFichaModelo"])) {
+					$redirArt = "index.php?ruta=ficha-modelo&modelo=" . rawurlencode($valorModelo);
+					ControladorModelos::ctrFlashRedirect($tipo, $titulo, $redirArt, "fm-variantes");
+					return;
+				}
 				echo '<script>
 					swal({
-						icon: "' . $tipo . '",
+						type: "' . $tipo . '",
 						title: "' . addslashes($titulo) . '",
 						showConfirmButton: true,
 						confirmButtonText: "Cerrar"
 					}).then(function(result){
 						if (result.value) {
-							window.location = "modelosjf";
+							window.location = "' . $redirArt . '";
 						}
 					});
 				</script>';
 			} else {
 
+				$redirArt = "modelosjf";
+				if (!empty($_POST["volverFichaModelo"]) && $codigoModelo !== "") {
+					$redirArt = "index.php?ruta=ficha-modelo&modelo=" . rawurlencode($codigoModelo);
+					ControladorModelos::ctrFlashRedirect("error", "Código de modelo inválido.", $redirArt, "fm-variantes");
+					return;
+				}
 				echo '<script>
-
 					swal({
-						  icon: "error",
+						  type: "error",
 						  title: "¡Datos del modelo inválidos!",
 						  showConfirmButton: true,
 						  confirmButtonText: "Cerrar"
 						  }).then(function(result){
 							if (result.value) {
-
-							window.location = "modelosjf";
-
+							window.location = "' . $redirArt . '";
 							}
 						})
-
 			  	</script>';
 			}
 		}
+	}
+
+	/** Eliminar un artículo (color×talla) desde la ficha. */
+	static public function ctrEliminarArticuloFicha()
+	{
+		if (empty($_POST["eliminarArticuloFicha"])) {
+			return;
+		}
+		$articulo = isset($_POST["articuloEliminar"]) ? trim((string) $_POST["articuloEliminar"]) : "";
+		$modelo = ControladorModelos::ctrMayus(isset($_POST["modeloArticulo"]) ? $_POST["modeloArticulo"] : "");
+		$redir = $modelo !== ""
+			? "index.php?ruta=ficha-modelo&modelo=" . rawurlencode($modelo)
+			: "index.php?ruta=ficha-modelo";
+
+		if (!function_exists("usuarioPuedeModulo")
+			|| !usuarioPuedeModulo("gestion_comercial", "ficha_modelos", "eliminar")) {
+			ControladorModelos::ctrFlashRedirect("error", "Sin permiso para eliminar artículos.", $redir, "fm-variantes");
+			return;
+		}
+		if ($articulo === "") {
+			ControladorModelos::ctrFlashRedirect("warning", "Artículo no indicado.", $redir, "fm-variantes");
+			return;
+		}
+
+		$fila = ModeloArticulos::mdlMostrarArticulos($articulo);
+		if (empty($fila) || !is_array($fila)) {
+			ControladorModelos::ctrFlashRedirect("warning", "No se encontró el artículo.", $redir, "fm-variantes");
+			return;
+		}
+		$modeloArt = isset($fila["modelo"]) ? ControladorModelos::ctrMayus($fila["modelo"]) : "";
+		if ($modelo !== "" && $modeloArt !== "" && $modeloArt !== $modelo) {
+			ControladorModelos::ctrFlashRedirect("error", "El artículo no pertenece a este modelo.", $redir, "fm-variantes");
+			return;
+		}
+		if ($modelo === "" && $modeloArt !== "") {
+			$modelo = $modeloArt;
+			$redir = "index.php?ruta=ficha-modelo&modelo=" . rawurlencode($modelo);
+		}
+
+		$ok = ModeloArticulos::mdlEliminarArticulo($articulo);
+		if ($ok === "ok") {
+			ControladorModelos::ctrFlashRedirect("success", "Se eliminó el artículo " . $articulo . ".", $redir, "fm-variantes");
+			return;
+		}
+		ControladorModelos::ctrFlashRedirect("error", "No se pudo eliminar el artículo.", $redir, "fm-variantes");
 	}
 
 	/* 

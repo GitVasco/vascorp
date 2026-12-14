@@ -168,3 +168,18 @@ if (isset($_POST["modeloVariantes"])) {
 	$verVariantes->modeloVariantes = $_POST["modeloVariantes"];
 	$verVariantes->ajaxVerVariantesModelo();
 }
+
+/*=============================================
+¿EXISTE CÓDIGO DE MODELO?
+=============================================*/
+if (isset($_POST["existeModelo"])) {
+	$codigo = trim((string) $_POST["existeModelo"]);
+	$existe = ControladorModelos::ctrExisteModelo($codigo);
+	header("Content-Type: application/json; charset=utf-8");
+	echo json_encode(array(
+		"ok" => true,
+		"existe" => $existe ? 1 : 0,
+		"modelo" => $codigo,
+	));
+	exit;
+}

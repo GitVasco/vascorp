@@ -495,11 +495,16 @@ $(".tablaArticuloColores").DataTable({
     deferRender: true,
     retrieve: true,
     processing: true,
+    autoWidth: false,
     order: [[0, "asc"]],
-    pageLength: 20,
+    pageLength: $("#fmFichaModelo").length ? 15 : 20,
     lengthMenu: [
-        [20, 40, 60, -1],
-        [20, 40, 60, "Todos"],
+        [15, 20, 40, -1],
+        [15, 20, 40, "Todos"],
+    ],
+    columnDefs: [
+        { targets: 0, width: "42px" },
+        { targets: 2, width: "92px", orderable: false, className: "text-right" },
     ],
     language: {
         sProcessing: "Procesando...",

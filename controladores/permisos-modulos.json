@@ -68,7 +68,8 @@
     "ficha_modelos": {
       "ver": [6, 11],
       "conciliar": [6],
-      "precios": [6]
+      "precios": [6],
+      "eliminar": [6]
     },
     "proyeccion_comercial_modelos": {
       "ver": [6],

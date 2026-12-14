@@ -22,13 +22,9 @@ function expJson($r, $codigo = 200)
     exit;
 }
 
-if (!ControladorExportacion::puedeUsar()) {
-    expJson(array("ok" => false, "msg" => "Sin permiso para este módulo."), 403);
-}
-
 $accion = isset($_REQUEST["accion"]) ? trim($_REQUEST["accion"]) : "";
 
-// Catálogo 25 (pantalla Facturación → Códigos producto SUNAT) no depende de tablas de exportación.
+// Catálogo 25 (pantalla Facturación → Códigos producto SUNAT / ficha modelo) no depende de tablas de exportación.
 $accionesCat25 = array(
     "modelos-codigo-sunat",
     "guardar-codigo-sunat-modelo",
@@ -36,6 +32,19 @@ $accionesCat25 = array(
     "partidas",
     "guardar-partida",
 );
+
+$puedeCat25 = ControladorExportacion::puedeUsar()
+    || ControladorExportacion::puedeEditarPrecios()
+    || (function_exists("usuarioPuedeVerModulo") && usuarioPuedeVerModulo("gestion_comercial", "ficha_modelos"));
+
+if (in_array($accion, $accionesCat25, true)) {
+    if (!$puedeCat25) {
+        expJson(array("ok" => false, "msg" => "Sin permiso para códigos SUNAT / ficha de modelos."), 403);
+    }
+} elseif (!ControladorExportacion::puedeUsar()) {
+    expJson(array("ok" => false, "msg" => "Sin permiso para este módulo."), 403);
+}
+
 if (!in_array($accion, $accionesCat25, true)) {
     $faltan = ModeloExportacion::mdlTablasListas();
     if (count($faltan)) {

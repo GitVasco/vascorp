@@ -9,6 +9,33 @@ if (isset($_GET["ruta"]) && $_GET["ruta"] === "pedidoscv-vendedores") {
     header("Location: index.php?ruta=dashboard-decisiones");
     exit;
 }
+/* crear-articulo → ficha-modelo (colores/tallas en la ficha unificada) */
+if (isset($_GET["ruta"]) && $_GET["ruta"] === "crear-articulo") {
+    $mRedir = isset($_GET["modelo"]) ? trim((string) $_GET["modelo"]) : "";
+    if ($mRedir !== "") {
+        header("Location: index.php?ruta=ficha-modelo&modelo=" . rawurlencode($mRedir) . "#fm-variantes");
+    } else {
+        header("Location: index.php?ruta=ficha-modelo");
+    }
+    exit;
+}
+
+/* Ficha modelo: POST → PRG antes de pintar HTML (evita “reenviar formulario”) */
+if (
+    $_SERVER["REQUEST_METHOD"] === "POST"
+    && isset($_GET["ruta"])
+    && $_GET["ruta"] === "ficha-modelo"
+    && class_exists("ControladorModelos")
+) {
+    ControladorModelos::ctrCrearFamiliaElasticos();
+    ControladorModelos::ctrAgregarColoresElastico();
+    ControladorModelos::ctrCrearModelo();
+    ControladorModelos::ctrEditarModelo();
+    if (class_exists("ControladorArticulos")) {
+        ControladorArticulos::ctrCrearArticuloModelo();
+        ControladorArticulos::ctrEliminarArticuloFicha();
+    }
+}
 ?>
 
 <!DOCTYPE html>
@@ -43,6 +70,8 @@ if (isset($_GET["ruta"]) && $_GET["ruta"] === "pedidoscv-vendedores") {
             $__tituloVentana = "Metas / retos | Vasco System";
         } elseif ($_GET["ruta"] === "costos-mensuales-modelo") {
             $__tituloVentana = "Costos mensuales por modelo | Vasco System";
+        } elseif ($_GET["ruta"] === "ficha-modelo") {
+            $__tituloVentana = "Ficha de modelo | Vasco System";
         } elseif ($_GET["ruta"] === "ficha-gerencial-modelos") {
             $__tituloVentana = "Ficha gerencial de modelos | Vasco System";
         } elseif ($_GET["ruta"] === "proyeccion-comercial-modelos") {
@@ -262,6 +291,9 @@ if (isset($_GET["ruta"]) && $_GET["ruta"] === "pedidoscv-vendedores") {
     <?php endif; ?>
     <?php if (isset($_GET["ruta"]) && $_GET["ruta"] == "crear-articulo") : ?>
     <link rel="stylesheet" href="vistas/css/crear-articulo.css?v=1">
+    <?php endif; ?>
+    <?php if (isset($_GET["ruta"]) && $_GET["ruta"] == "ficha-modelo") : ?>
+    <link rel="stylesheet" href="vistas/css/ficha-modelo.css?v=<?php echo @filemtime("vistas/css/ficha-modelo.css"); ?>">
     <?php endif; ?>
     <?php if (isset($_GET["ruta"]) && $_GET["ruta"] == "mp-reprocesos") : ?>
     <link rel="stylesheet" href="vistas/css/mp-reprocesos.css?v=4">
@@ -648,6 +680,7 @@ CUERPO DOCUMENTO
                 $_GET["ruta"] == "trabajador2" ||
                 $_GET["ruta"] == "operaciones" ||
                 $_GET["ruta"] == "modelosjf" ||
+                $_GET["ruta"] == "ficha-modelo" ||
                 $_GET["ruta"] == "categorias-subcategorias-modelos" ||
                 $_GET["ruta"] == "crear-articulo" ||
                 $_GET["ruta"] == "sectores" ||
@@ -669,6 +702,8 @@ CUERPO DOCUMENTO
                     } else {
                         include "modulos/maestros/" . $_GET["ruta"] . ".php";
                     }
+                } elseif ($_GET["ruta"] == "ficha-modelo") {
+                    include "modulos/maestros/ficha-modelo.php";
                 } else {
                     include "modulos/maestros/" . $_GET["ruta"] . ".php";
                 }
@@ -1130,6 +1165,9 @@ CUERPO DOCUMENTO
     <script src="vistas/js/operaciones.js"></script>
     <script src="vistas/js/trabajador.js"></script>
     <script src="vistas/js/modelos.js"></script>
+    <?php if (isset($_GET["ruta"]) && $_GET["ruta"] == "ficha-modelo") { ?>
+    <script src="vistas/js/ficha-modelo.js?v=<?php echo @filemtime("vistas/js/ficha-modelo.js"); ?>"></script>
+    <?php } ?>
     <script src="vistas/js/cortes.js"></script>
     <script src="vistas/js/talleres.js?v=<?php echo @filemtime(__DIR__ . "/js/talleres.js"); ?>"></script>
     <?php if (isset($_GET["ruta"]) && $_GET["ruta"] == "crear-ingresos-multi") { ?>

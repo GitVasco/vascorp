@@ -13,7 +13,11 @@ class ModeloModelos
 
 		if ($item != null) {
 
-			$stmt = Conexion::conectar()->prepare("SELECT t.id_modelo,t.modelo,t.nombre,t.estado,t.tipo,COALESCE(NULLIF(TRIM(t.cod_unidad), ''), 'C62') AS cod_unidad,t.linea,t.operaciones,t.imagen,t.id_marca,t.descuentos,t.precios,t.efectos_desc,t.efectos_igv,m.marca FROM $tabla t LEFT JOIN marcasjf m on t.id_marca=m.id WHERE $item = :$item");
+			$colSunat = "";
+			if (class_exists("ModeloExportacion") && ModeloExportacion::mdlTieneCodProductoSunat()) {
+				$colSunat = ",t.cod_producto_sunat";
+			}
+			$stmt = Conexion::conectar()->prepare("SELECT t.id_modelo,t.modelo,t.nombre,t.estado,t.tipo,COALESCE(NULLIF(TRIM(t.cod_unidad), ''), 'C62') AS cod_unidad,t.linea,t.operaciones,t.imagen,t.id_marca,t.descuentos,t.precios,t.efectos_desc,t.efectos_igv,m.marca$colSunat FROM $tabla t LEFT JOIN marcasjf m on t.id_marca=m.id WHERE $item = :$item");
 
 			$stmt->bindParam(":" . $item, $valor, PDO::PARAM_STR);
 
@@ -62,8 +66,18 @@ class ModeloModelos
 	*/
 	static public function mdlIngresarModelo($tabla, $datos)
 	{
-
-		$stmt = Conexion::conectar()->prepare("INSERT INTO $tabla(modelo,nombre,estado,tipo,cod_unidad,imagen,id_marca) VALUES (:modelo,:nombre,:estado,:tipo,:cod_unidad,:imagen,:id_marca)");
+		$tieneLinea = array_key_exists("linea", $datos);
+		if ($tieneLinea) {
+			$stmt = Conexion::conectar()->prepare(
+				"INSERT INTO $tabla(modelo,nombre,estado,tipo,cod_unidad,imagen,id_marca,linea)
+				 VALUES (:modelo,:nombre,:estado,:tipo,:cod_unidad,:imagen,:id_marca,:linea)"
+			);
+		} else {
+			$stmt = Conexion::conectar()->prepare(
+				"INSERT INTO $tabla(modelo,nombre,estado,tipo,cod_unidad,imagen,id_marca)
+				 VALUES (:modelo,:nombre,:estado,:tipo,:cod_unidad,:imagen,:id_marca)"
+			);
+		}
 
 		$stmt->bindParam(":id_marca", $datos["id_marca"], PDO::PARAM_STR);
 		$stmt->bindParam(":modelo", $datos["modelo"], PDO::PARAM_STR);
@@ -72,17 +86,48 @@ class ModeloModelos
 		$stmt->bindParam(":cod_unidad", $datos["cod_unidad"], PDO::PARAM_STR);
 		$stmt->bindParam(":imagen", $datos["imagen"], PDO::PARAM_STR);
 		$stmt->bindParam(":estado", $datos["estado"], PDO::PARAM_STR);
-
-		if ($stmt->execute()) {
-
-			return "ok";
-		} else {
-
-			return $stmt->errorInfo();
+		if ($tieneLinea) {
+			$stmt->bindParam(":linea", $datos["linea"], PDO::PARAM_STR);
 		}
 
-		$stmt->close();
-		$stmt = null;
+		if ($stmt->execute()) {
+			return "ok";
+		}
+		return $stmt->errorInfo();
+	}
+
+	/** Modelos de la misma familia (linea = código base elástico). */
+	static public function mdlModelosPorLinea($linea)
+	{
+		$linea = trim((string) $linea);
+		if ($linea === "") {
+			return array();
+		}
+		$stmt = Conexion::conectar()->prepare(
+			"SELECT t.modelo, t.nombre, t.estado, t.linea, t.tipo,
+			        COALESCE(NULLIF(TRIM(t.cod_unidad), ''), 'C62') AS cod_unidad,
+			        m.marca
+			 FROM modelojf t
+			 LEFT JOIN marcasjf m ON m.id = t.id_marca
+			 WHERE TRIM(t.linea) = :linea
+			 ORDER BY t.modelo ASC"
+		);
+		$stmt->bindValue(":linea", $linea, PDO::PARAM_STR);
+		$stmt->execute();
+		return $stmt->fetchAll(PDO::FETCH_ASSOC);
+	}
+
+	/** Primera talla del catálogo (elásticos: un SKU por modelo-color). */
+	static public function mdlTallaUnicaDefault()
+	{
+		$stmt = Conexion::conectar()->query(
+			"SELECT cod_talla, talla FROM tallajf ORDER BY cod_talla ASC LIMIT 1"
+		);
+		$row = $stmt ? $stmt->fetch(PDO::FETCH_ASSOC) : false;
+		if ($row && !empty($row["cod_talla"])) {
+			return $row;
+		}
+		return array("cod_talla" => "U", "talla" => "UNICA");
 	}
 
 	/* 

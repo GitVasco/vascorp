@@ -26,7 +26,7 @@ class TablaArticuloColores{
         TRAEMOS LAS ACCIONES
         =============================================*/         
         
-        $botones =  "<div class='btn-group'><button class='btn btn-primary btn-xs recuperarBoton  agregarColor' idColor='".$color[$i]["cod_color"]."'><i class='fa fa-plus-circle'></i> Agregar</button></div>"; 
+        $botones =  "<button type='button' class='btn btn-primary btn-xs recuperarBoton agregarColor' idColor='".$color[$i]["cod_color"]."' title='Agregar'><i class='fa fa-plus'></i></button>"; 
 
             $datosJson .= '[
             "'.$color[$i]["cod_color"].'",

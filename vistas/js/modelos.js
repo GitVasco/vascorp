@@ -94,6 +94,10 @@ EDITAR ARTICULO
 
 $(".tablaModelos tbody").on("click", "button.btnEditarModelo", function () {
     var modelo = $(this).attr("modelo");
+    if (modelo) {
+        window.location = "index.php?ruta=ficha-modelo&modelo=" + encodeURIComponent(modelo);
+        return;
+    }
 
     var datos = new FormData();
     datos.append("modelo", modelo);
@@ -251,7 +255,7 @@ $(".tablaModelos").on("click", ".btnReporteOM", function () {
 
 $(".tablaModelos tbody").on("click", "button.btnGenerarArticulo", function () {
     var modelo = $(this).attr("modelo");
-    window.location = "index.php?ruta=crear-articulo&modelo=" + modelo;
+    window.location = "index.php?ruta=ficha-modelo&modelo=" + encodeURIComponent(modelo) + "#fm-variantes";
 });
 
 /*=============================================
@@ -297,7 +301,7 @@ function caCodigosExistentes(lista, campo) {
 
 function caColoresNuevosSeleccionados() {
     var lista = [];
-    $(".nuevaDescripcionColor").each(function () {
+    $("#caColoresNuevos .nuevaDescripcionColor").each(function () {
         lista.push({
             id: $(this).attr("idColor"),
             codigo: $(this).attr("codigoCO"),
@@ -427,11 +431,11 @@ function caMarcarBotonesCatalogo() {
         "cod_color"
     );
     var seleccionados = {};
-    $(".quitarColor").each(function () {
+    $("#caColoresNuevos .quitarColor").each(function () {
         seleccionados[String($(this).attr("idColor"))] = true;
     });
 
-    $(".tablaArticuloColores tbody button.recuperarBoton").each(function () {
+    $("#fm-variantes .tablaArticuloColores tbody button.recuperarBoton").each(function () {
         var $btn = $(this);
         var id = String($btn.attr("idColor"));
 
@@ -439,17 +443,20 @@ function caMarcarBotonesCatalogo() {
             .removeClass("btn-primary btn-default btn-success agregarColor btn-ya-tiene")
             .prop("disabled", false);
 
+        $btn.attr("type", "button");
         if (existentes[id]) {
             $btn
                 .addClass("btn-success btn-ya-tiene")
                 .prop("disabled", true)
-                .html('<i class="fa fa-check"></i> Ya tiene');
+                .attr("title", "Ya tiene")
+                .html('<i class="fa fa-check"></i>');
         } else if (seleccionados[id]) {
-            $btn.addClass("btn-default").html('<i class="fa fa-check"></i> Agregado');
+            $btn.addClass("btn-default").attr("title", "Agregado").html('<i class="fa fa-check"></i>');
         } else {
             $btn
                 .addClass("btn-primary agregarColor")
-                .html('<i class="fa fa-plus-circle"></i> Agregar');
+                .attr("title", "Agregar")
+                .html('<i class="fa fa-plus"></i>');
         }
     });
 }
@@ -462,9 +469,17 @@ function quitarAgregarColores() {
     caMarcarBotonesCatalogo();
 }
 
-$(".tablaArticuloColores tbody").on("click", "button.agregarColor", function () {
+$(document).on("click", ".tablaArticuloColores button.agregarColor", function () {
+    // Elásticos: ficha-modelo.js
+    if ($(this).closest("#fmPanelColoresElastico, #fm-familia-elastico").length) {
+        return;
+    }
     var idColor = $(this).attr("idColor");
     var $btn = $(this);
+    var $destino = $("#caColoresNuevos");
+    if (!$destino.length) {
+        return;
+    }
 
     $btn.removeClass("btn-primary agregarColor").addClass("btn-default");
 
@@ -483,9 +498,8 @@ $(".tablaArticuloColores tbody").on("click", "button.agregarColor", function () 
             var codigos = respuesta["cod_color"];
             var nombres = respuesta["nom_color"];
 
-            $("#caColoresNuevos .ca-empty-colores").remove();
-
-            $(".nuevoColor").append(
+            $destino.find(".ca-empty-colores").remove();
+            $destino.append(
                 '<span class="ca-chip ca-chip-nuevo">' +
                     '<input type="hidden" class="nuevaDescripcionColor" idColor="' +
                     caEscaparAttr(idColor) +
@@ -515,12 +529,12 @@ $(".tablaArticuloColores").on("draw.dt", function () {
     caMarcarBotonesCatalogo();
 });
 
-$(".formularioArticulo").on("click", "button.quitarColor", function () {
+$("#formularioAmpliarModelo").on("click", "button.quitarColor", function () {
     $(this).closest(".ca-chip-nuevo").remove();
 
-    if ($(".nuevaDescripcionColor").length === 0) {
+    if ($("#caColoresNuevos .nuevaDescripcionColor").length === 0) {
         $("#caColoresNuevos").append(
-            '<span class="ca-empty ca-empty-colores">Agrega colores desde el catálogo →</span>'
+            '<span class="ca-empty ca-empty-colores">Catálogo →</span>'
         );
     }
 
