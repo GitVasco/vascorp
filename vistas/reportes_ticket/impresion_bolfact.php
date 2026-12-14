@@ -78,7 +78,29 @@ if (function_exists("bolfactImpresionEsSap") && bolfactImpresionEsSap()) {
             break;
     }
 
-    $documentoCliente = $exportacion == 1 ? "00000000" : $venta["dni"];
+    // Exportación: dirección del cliente + etiqueta País (en lugar de Ciudad / ubigeo Perú).
+    // A eFact el documento sigue enmascarado; en impresión se muestran los datos reales.
+    $lblCiudadPais = "Ciudad:";
+    $valorCiudadPais = $venta["nom_ubigeo"];
+    $direccionImp = isset($venta["direccion"]) ? (string) $venta["direccion"] : "";
+    $documentoCliente = $venta["dni"];
+    if ($exportacion == 1) {
+        $lblCiudadPais = "País:";
+        $valorCiudadPais = "";
+        $direccionImp = trim($direccionImp);
+        if (file_exists(__DIR__ . "/../../modelos/exportacion.modelo.php")) {
+            try {
+                require_once __DIR__ . "/../../modelos/exportacion.modelo.php";
+                require_once __DIR__ . "/../../controladores/exportacion.controlador.php";
+                $expIso = ModeloExportacion::mdlPaisCliente(isset($venta["cliente"]) ? trim((string) $venta["cliente"]) : "");
+                if (ControladorExportacion::esExterior($expIso)) {
+                    $valorCiudadPais = ControladorExportacion::nombrePais(strtoupper($expIso));
+                }
+            } catch (Exception $e) {
+                $valorCiudadPais = "";
+            }
+        }
+    }
 
     $anno = date("Y", strtotime($venta["fecha_emision"]));
     $tabla = "movimientosjf_" . $anno;
@@ -210,11 +232,11 @@ if (function_exists("bolfactImpresionEsSap") && bolfactImpresionEsSap()) {
             </tr>
             <tr>
                 <td style="width:80px;">Dirección:</td>
-                <td>' . $venta["direccion"] . '</td>
+                <td>' . $direccionImp . '</td>
             </tr>
             <tr>
-                <td style="width:80px;">Ciudad:</td>
-                <td>' . $venta["nom_ubigeo"] . '</td>
+                <td style="width:80px;">' . $lblCiudadPais . '</td>
+                <td>' . $valorCiudadPais . '</td>
             </tr>
             <tr>
                 <td style="width:80px;">' . $tip_doc_cli . '</td>
