@@ -522,4 +522,120 @@ class ModeloExportacion
         }
         return $r;
     }
+
+    /* =====================================================
+       CATÁLOGO 25 — override por modelo (docs/efact/CATALOGO-25-diseno.md)
+    ===================================================== */
+
+    public static function mdlTieneCodProductoSunat()
+    {
+        static $tiene = null;
+        if ($tiene === null) {
+            $stmt = Conexion::conectar()->query("SHOW COLUMNS FROM modelojf LIKE 'cod_producto_sunat'");
+            $tiene = $stmt && $stmt->fetch() ? true : false;
+        }
+        return $tiene;
+    }
+
+    /**
+     * Modelos facturables (activos y descontinuados) con línea, tipo y override cat. 25.
+     * Si aún no existe la columna, cod_propio sale siempre null.
+     */
+    public static function mdlModelosCodigoSunat()
+    {
+        $col = self::mdlTieneCodProductoSunat()
+            ? "t.cod_producto_sunat"
+            : "NULL AS cod_producto_sunat";
+        $sql = "SELECT t.modelo, t.nombre, m.marca, t.linea, t.tipo, t.estado,
+                    COALESCE(NULLIF(TRIM(t.cod_unidad), ''), 'C62') AS cod_unidad, t.imagen,
+                    $col
+                FROM modelojf t
+                LEFT JOIN marcasjf m ON m.id = t.id_marca
+                WHERE UPPER(TRIM(IFNULL(t.estado, ''))) IN ('ACTIVO', 'DESCONTINUADO')
+                ORDER BY
+                    CASE UPPER(TRIM(IFNULL(t.estado, ''))) WHEN 'ACTIVO' THEN 0 ELSE 1 END,
+                    t.modelo";
+        return Conexion::conectar()->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** Modelo editable para cat. 25 (activo o descontinuado: ambos se facturan). */
+    public static function mdlModeloFacturable($modelo)
+    {
+        $stmt = Conexion::conectar()->prepare(
+            "SELECT COUNT(*) FROM modelojf
+             WHERE TRIM(modelo) = :modelo
+               AND UPPER(TRIM(IFNULL(estado, ''))) IN ('ACTIVO', 'DESCONTINUADO')"
+        );
+        $stmt->bindValue(":modelo", $modelo, PDO::PARAM_STR);
+        $stmt->execute();
+        return (int) $stmt->fetchColumn() > 0;
+    }
+
+    /**
+     * Guarda override. $codigo = null → NULL (usar recomendado);
+     * '' → vacío forzado; '########' → override.
+     */
+    public static function mdlGuardarCodigoSunatModelo($modelo, $codigo)
+    {
+        if (!self::mdlTieneCodProductoSunat()) {
+            return false;
+        }
+        if ($codigo === null) {
+            $sql = "UPDATE modelojf SET cod_producto_sunat = NULL WHERE TRIM(modelo) = :modelo";
+            $stmt = Conexion::conectar()->prepare($sql);
+            $stmt->bindValue(":modelo", $modelo, PDO::PARAM_STR);
+            return $stmt->execute();
+        }
+        $sql = "UPDATE modelojf SET cod_producto_sunat = :cod WHERE TRIM(modelo) = :modelo";
+        $stmt = Conexion::conectar()->prepare($sql);
+        $stmt->bindValue(":cod", $codigo, PDO::PARAM_STR);
+        $stmt->bindValue(":modelo", $modelo, PDO::PARAM_STR);
+        return $stmt->execute();
+    }
+
+    /**
+     * Deja en NULL (usar recomendado) solo a modelos de la lista que aún no tienen
+     * override ni «No enviar». No pisa códigos puestos a mano.
+     * @return array{actualizados:int,omitidos:int}
+     */
+    public static function mdlAplicarRecomendadoModelos($modelos)
+    {
+        if (!self::mdlTieneCodProductoSunat() || !is_array($modelos) || !count($modelos)) {
+            return array("actualizados" => 0, "omitidos" => 0);
+        }
+        $pdo = Conexion::conectar();
+        $n = 0;
+        $omitidos = 0;
+        $stmtUp = $pdo->prepare(
+            "UPDATE modelojf SET cod_producto_sunat = NULL
+             WHERE TRIM(modelo) = :modelo
+               AND UPPER(TRIM(IFNULL(estado, ''))) IN ('ACTIVO', 'DESCONTINUADO')
+               AND cod_producto_sunat IS NULL"
+        );
+        $stmtChk = $pdo->prepare(
+            "SELECT cod_producto_sunat FROM modelojf
+             WHERE TRIM(modelo) = :modelo
+               AND UPPER(TRIM(IFNULL(estado, ''))) IN ('ACTIVO', 'DESCONTINUADO')
+             LIMIT 1"
+        );
+        foreach ($modelos as $modelo) {
+            $modelo = trim((string) $modelo);
+            if ($modelo === "") {
+                continue;
+            }
+            $stmtChk->bindValue(":modelo", $modelo, PDO::PARAM_STR);
+            $stmtChk->execute();
+            $raw = $stmtChk->fetchColumn();
+            // IS NOT NULL = override o vacío forzado → no tocar
+            if ($raw !== false && $raw !== null) {
+                $omitidos++;
+                continue;
+            }
+            $stmtUp->bindValue(":modelo", $modelo, PDO::PARAM_STR);
+            if ($stmtUp->execute()) {
+                $n++;
+            }
+        }
+        return array("actualizados" => $n, "omitidos" => $omitidos);
+    }
 }

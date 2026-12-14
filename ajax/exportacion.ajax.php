@@ -26,12 +26,28 @@ if (!ControladorExportacion::puedeUsar()) {
     expJson(array("ok" => false, "msg" => "Sin permiso para este módulo."), 403);
 }
 
-$faltan = ModeloExportacion::mdlTablasListas();
-if (count($faltan)) {
-    expJson(array("ok" => false, "faltan" => $faltan, "msg" => "Faltan tablas: " . implode(", ", $faltan) . ". Ejecutar docs/sql/exportacion-fase1.sql."), 400);
-}
-
 $accion = isset($_REQUEST["accion"]) ? trim($_REQUEST["accion"]) : "";
+
+// Catálogo 25 (pantalla Facturación → Códigos producto SUNAT) no depende de tablas de exportación.
+$accionesCat25 = array(
+    "modelos-codigo-sunat",
+    "guardar-codigo-sunat-modelo",
+    "aplicar-recomendado-modelos",
+    "partidas",
+    "guardar-partida",
+);
+if (!in_array($accion, $accionesCat25, true)) {
+    $faltan = ModeloExportacion::mdlTablasListas();
+    if (count($faltan)) {
+        expJson(array("ok" => false, "faltan" => $faltan, "msg" => "Faltan tablas: " . implode(", ", $faltan) . ". Ejecutar docs/sql/exportacion-fase1.sql."), 400);
+    }
+} elseif (in_array($accion, array("partidas", "guardar-partida"), true)) {
+    $pdo = Conexion::conectar();
+    $stmt = $pdo->query("SHOW TABLES LIKE 'exp_partida_lineajf'");
+    if (!$stmt || !$stmt->fetchColumn()) {
+        expJson(array("ok" => false, "msg" => "Falta exp_partida_lineajf. Ejecutar docs/sql/exportacion-fase1.sql."), 400);
+    }
+}
 
 switch ($accion) {
     case "config":
@@ -83,6 +99,27 @@ switch ($accion) {
 
     case "guardar-partida":
         $r = ControladorExportacion::ctrGuardarPartida($_POST);
+        expJson($r, !empty($r["ok"]) ? 200 : 400);
+
+    case "modelos-codigo-sunat":
+        $pack = ControladorExportacion::ctrModelosCodigoSunat();
+        expJson(array(
+            "ok" => true,
+            "tiene_columna" => ModeloExportacion::mdlTieneCodProductoSunat(),
+            "puede_editar" => ControladorExportacion::puedeEditarPrecios(),
+            "catalogo" => ControladorExportacion::catalogo25Intima(),
+            "catalogo_uso" => ControladorExportacion::catalogo25Uso(),
+            "datos" => $pack["modelos"],
+            "resumen" => $pack["resumen"],
+            "total_modelos" => $pack["total_modelos"],
+        ));
+
+    case "guardar-codigo-sunat-modelo":
+        $r = ControladorExportacion::ctrGuardarCodigoSunatModelo($_POST);
+        expJson($r, !empty($r["ok"]) ? 200 : 400);
+
+    case "aplicar-recomendado-modelos":
+        $r = ControladorExportacion::ctrAplicarRecomendadoModelos($_POST);
         expJson($r, !empty($r["ok"]) ? 200 : 400);
 
     default:

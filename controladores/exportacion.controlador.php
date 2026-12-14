@@ -789,4 +789,473 @@ class ControladorExportacion
         $ok = ModeloExportacion::mdlGuardarPartida($d, self::usuario());
         return $ok ? array("ok" => true) : array("ok" => false, "msg" => "No se pudo guardar el código.");
     }
+
+    /**
+     * Catálogo corto clase 531023 (ropa interior) + descripciones.
+     * Fuente: UNSPSC / Catálogo 25 SUNAT. docs/efact/CATALOGO-25-diseno.md
+     */
+    public static function catalogo25Intima()
+    {
+        return array(
+            // Ropa interior (clase 531023)
+            "53102301" => "Camisetas interiores",
+            "53102302" => "Combinaciones",
+            "53102303" => "Calzoncillos",
+            "53102304" => "Brassieres",
+            "53102307" => "Prendas para dar forma al cuerpo",
+            "53102309" => "Rellenos para busto",
+            "53102310" => "Forros para rellenos de busto",
+            // Ropa de dormir / nightwear
+            "53102604" => "Pijamas o camisones o batas de mujer",
+            // Telas / tejidos (clase 111615 — Fabrics)
+            "11161500" => "Telas (clase general)",
+            "11161501" => "Tejidos planos / tejidos a la trama",
+            "11161502" => "Tejidos de punto",
+            "11161518" => "Telas sintéticas",
+            "11161519" => "Telas mixtas / blend",
+            // Insumos / mercería textil (clase 111621 — Specialty fabrics)
+            "11162115" => "Trenza elástica",
+            "11162122" => "Telas para ribete / bies",
+            "11162123" => "Telas en cinta",
+            "11162125" => "Cintas tipo webbing",
+            "11162136" => "Tejido estrecho",
+            // Impresos / lookbooks (clase 551015 — Printed publications)
+            "55101503" => "Catálogos",
+        );
+    }
+
+    /** Texto corto de cuándo usar cada código (negocio Vasco). */
+    public static function catalogo25Uso()
+    {
+        return array(
+            "53102301" => "Tops / camisetas interiores sin estructura de brasier",
+            "53102302" => "Combinaciones o slips (poco frecuente)",
+            "53102303" => "Trusas, boxers, tangas, calzoncillos",
+            "53102304" => "Brasieres, tops de lencería, seamless brasier",
+            "53102307" => "Fajas y prendas modeladoras / control",
+            "53102309" => "Rellenos o pads de busto facturados aparte",
+            "53102310" => "Forros para rellenos (poco frecuente)",
+            "53102604" => "Baby doll, camisones, pijamas o negligé de mujer",
+            "11161500" => "Tela sin tipificar (último recurso; preferir 11161502)",
+            "11161501" => "Tejido plano (no punto): popelina, drill, etc.",
+            "11161502" => "Jersey, licra, punto — default marca TELAS",
+            "11161518" => "Tela 100% sintética si se distingue del resto",
+            "11161519" => "Tela mezcla (algodón/poliéster, etc.)",
+            "11162115" => "Elásticos (trusas, cintura, lingerie elástica)",
+            "11162122" => "Sesgos / bies para ribetear",
+            "11162123" => "Cintas textiles planas (no elásticas)",
+            "11162125" => "Tirantes / cintas de soporte (brasier, webbing)",
+            "11162136" => "Otros tejidos estrechos si no encaja lo anterior",
+            "55101503" => "Catálogos / lookbooks con sesión de fotos de prendas",
+        );
+    }
+
+    public static function descripcionCatalogo25($codigo)
+    {
+        $cat = self::catalogo25Intima();
+        $c = preg_replace('/[^0-9]/', '', (string) $codigo);
+        return isset($cat[$c]) ? $cat[$c] : "";
+    }
+
+    /** Grupo visual: prenda | mp | impreso | otro */
+    public static function grupoCatalogo25($codigo)
+    {
+        $c = preg_replace('/[^0-9]/', '', (string) $codigo);
+        if ($c === "") {
+            return "otro";
+        }
+        if (strpos($c, "531023") === 0 || strpos($c, "531026") === 0) {
+            return "prenda";
+        }
+        if (strpos($c, "111615") === 0 || strpos($c, "111621") === 0) {
+            return "mp";
+        }
+        if (strpos($c, "551015") === 0) {
+            return "impreso";
+        }
+        return "otro";
+    }
+
+    public static function etiquetaGrupoCatalogo25($grupo)
+    {
+        if ($grupo === "prenda") {
+            return "Prendas";
+        }
+        if ($grupo === "mp") {
+            return "Materia prima / mercería";
+        }
+        if ($grupo === "impreso") {
+            return "Impresos / catálogos";
+        }
+        return "Otros";
+    }
+
+    /**
+     * Recomendado por tipo de modelo (TRUSA, BRASIER, TOP…).
+     * La «línea» comercial (TANGA, FORMADOR…) es más fina y casi nunca coincide
+     * con las claves de exp_partida_lineajf / $codigo_arancel.
+     */
+    public static function mapaRecomendadoPorTipo()
+    {
+        return array(
+            "TRUSA" => "53102303",
+            "BOXER" => "53102303",
+            "BOXER V" => "53102303",
+            "BRASIER" => "53102304",
+            "SEAMLESS" => "53102304",
+            "SEAMLESS BRASIER" => "53102304",
+            "TOP" => "53102304",
+            "FAJA" => "53102307",
+            "BABY DOLL" => "53102604",
+            "BABYDOLL" => "53102604",
+            "CAMISON" => "53102604",
+            "CAMISÓN" => "53102604",
+            "PIJAMA" => "53102604",
+            // Insumos marca ELASTICOS / tipos de mercería
+            "ELASTICO" => "11162115",
+            "ELÁSTICO" => "11162115",
+            "ELASTICOS" => "11162115",
+            "SESGO" => "11162122",
+            "BIES" => "11162122",
+            "BIÉS" => "11162122",
+            "TIRANTE" => "11162125",
+            "TIRANTES" => "11162125",
+            "CINTA" => "11162123",
+            // Telas (default: tejido de punto — jersey / licra)
+            "TELA" => "11161502",
+            "TELAS" => "11161502",
+            "LICRA" => "11161502",
+            "JERSEY" => "11161502",
+            "NAZCA" => "11161502",
+            "TEJIDO PLANO" => "11161501",
+            "PLANO" => "11161501",
+            "CATALOGO" => "55101503",
+            "CATÁLOGO" => "55101503",
+            "LOOKBOOK" => "55101503",
+        );
+    }
+
+    /** Mayúsculas sin tildes (ELÁSTICO → ELASTICO) para emparejar maestros. */
+    public static function normalizarTextoSunat($s)
+    {
+        $s = strtoupper(trim((string) $s));
+        if ($s === "") {
+            return "";
+        }
+        $from = array("Á", "É", "Í", "Ó", "Ú", "Ü", "Ñ", "À", "È", "Ì", "Ò", "Ù");
+        $to = array("A", "E", "I", "O", "U", "U", "N", "A", "E", "I", "O", "U");
+        return str_replace($from, $to, $s);
+    }
+
+    /**
+     * Código MP según texto. Orden: elástico > tirante > sesgo/bies > cinta > tela.
+     * Así "ELASTICO …" con tipo SESGO cae en elástico, no en sesgo.
+     */
+    public static function codigoMpDesdeTexto($textoNorm)
+    {
+        if ($textoNorm === "") {
+            return "";
+        }
+        if (strpos($textoNorm, "ELASTIC") !== false) {
+            return "11162115";
+        }
+        if (strpos($textoNorm, "TIRANTE") !== false) {
+            return "11162125";
+        }
+        if (strpos($textoNorm, "SESGO") !== false || strpos($textoNorm, "BIES") !== false) {
+            return "11162122";
+        }
+        if (strpos($textoNorm, "CINTA") !== false) {
+            return "11162123";
+        }
+        // Tejido plano explícito antes del default de punto
+        if (strpos($textoNorm, "TEJIDO PLANO") !== false
+            || (strpos($textoNorm, "PLANO") !== false && strpos($textoNorm, "TELA") !== false)) {
+            return "11161501";
+        }
+        if (strpos($textoNorm, "TELA") !== false || strpos($textoNorm, "LICRA") !== false
+            || strpos($textoNorm, "JERSEY") !== false || strpos($textoNorm, "NAZCA") !== false
+            || strpos($textoNorm, "TEJIDO") !== false) {
+            return "11161502";
+        }
+        return "";
+    }
+
+    /** Código de prenda / nightwear / catálogo según texto (tipo, línea o nombre). */
+    public static function codigoPrendaDesdeTexto($textoNorm)
+    {
+        if ($textoNorm === "") {
+            return "";
+        }
+        if (strpos($textoNorm, "CATALOG") !== false || strpos($textoNorm, "LOOKBOOK") !== false
+            || strpos($textoNorm, "LOOK BOOK") !== false) {
+            return "55101503";
+        }
+        if (strpos($textoNorm, "BABY DOLL") !== false || strpos($textoNorm, "BABYDOLL") !== false
+            || strpos($textoNorm, "CAMISON") !== false || strpos($textoNorm, "PIJAMA") !== false
+            || strpos($textoNorm, "NEGLIG") !== false) {
+            return "53102604";
+        }
+        // FAJA antes que TRUSA: "TRUSA SEÑORIAL FAJA" es faja, no calzoncillo
+        if (strpos($textoNorm, "FAJA") !== false || strpos($textoNorm, "CINTURILLA") !== false
+            || strpos($textoNorm, "CORSEL") !== false) {
+            return "53102307";
+        }
+        if (strpos($textoNorm, "BOXER") !== false || strpos($textoNorm, "TRUSA") !== false) {
+            return "53102303";
+        }
+        if (strpos($textoNorm, "SEAMLESS") !== false || strpos($textoNorm, "BRASIER") !== false
+            || strpos($textoNorm, "TOP") !== false) {
+            return "53102304";
+        }
+        return "";
+    }
+
+    /**
+     * Resuelve código recomendado (activos y descontinuados igual):
+     * 1) nombre (ELASTICO vs tipo SESGO, baby doll, etc.)
+     * 2) tipo exacto / keywords
+     * 3) texto de la línea comercial (si tipo viene vacío)
+     * 4) marca ELASTICOS / TELAS
+     * Sin override por tabla de partidas por línea.
+     */
+    public static function resolverRecomendado($linea, $tipo, $nombre = "", $marca = "")
+    {
+        $linea = trim((string) $linea);
+        $lineaN = self::normalizarTextoSunat($linea);
+        $tipoN = self::normalizarTextoSunat($tipo);
+        $nombreN = self::normalizarTextoSunat($nombre);
+        $marcaN = self::normalizarTextoSunat($marca);
+
+        // Nombre: insumos y prendas
+        $codNombre = self::codigoMpDesdeTexto($nombreN);
+        if ($codNombre === "") {
+            $codNombre = self::codigoPrendaDesdeTexto($nombreN);
+        }
+        if ($codNombre !== "") {
+            return array("codigo" => $codNombre, "origen" => "nombre");
+        }
+
+        $mapaTipo = self::mapaRecomendadoPorTipo();
+        if ($tipoN !== "" && isset($mapaTipo[$tipoN])) {
+            return array("codigo" => $mapaTipo[$tipoN], "origen" => "tipo");
+        }
+        $tipoRaw = strtoupper(trim((string) $tipo));
+        if ($tipoRaw !== "" && isset($mapaTipo[$tipoRaw])) {
+            return array("codigo" => $mapaTipo[$tipoRaw], "origen" => "tipo");
+        }
+
+        $codTipo = self::codigoMpDesdeTexto($tipoN);
+        if ($codTipo === "") {
+            $codTipo = self::codigoPrendaDesdeTexto($tipoN);
+        }
+        if ($codTipo !== "") {
+            return array("codigo" => $codTipo, "origen" => "tipo");
+        }
+
+        // Línea comercial (p.ej. BABY DOLL) cuando no hay partida ni tipo útil
+        if ($lineaN !== "") {
+            if (isset($mapaTipo[$lineaN])) {
+                return array("codigo" => $mapaTipo[$lineaN], "origen" => "linea");
+            }
+            $codLin = self::codigoMpDesdeTexto($lineaN);
+            if ($codLin === "") {
+                $codLin = self::codigoPrendaDesdeTexto($lineaN);
+            }
+            if ($codLin !== "") {
+                return array("codigo" => $codLin, "origen" => "linea");
+            }
+        }
+
+        if ($marcaN !== "" && (strpos($marcaN, "ELASTIC") !== false || $marcaN === "ELASTICOS")) {
+            return array("codigo" => "11162115", "origen" => "nombre");
+        }
+        if ($marcaN !== "" && (strpos($marcaN, "TELA") !== false || $marcaN === "TELAS")) {
+            return array("codigo" => "11161502", "origen" => "nombre");
+        }
+
+        return array("codigo" => "", "origen" => "");
+    }
+
+    /**
+     * Listado por modelo + resumen de códigos (conteo efectivo).
+     * Incluye activos y descontinuados (ambos se facturan).
+     */
+    public static function ctrModelosCodigoSunat()
+    {
+        $cat = self::catalogo25Intima();
+        $uso = self::catalogo25Uso();
+        $filas = ModeloExportacion::mdlModelosCodigoSunat();
+        $out = array();
+        $conteo = array();
+        $sinCodigo = 0;
+        foreach ($filas as $f) {
+            $linea = isset($f["linea"]) ? trim((string) $f["linea"]) : "";
+            $tipo = isset($f["tipo"]) ? trim((string) $f["tipo"]) : "";
+            $estado = isset($f["estado"]) ? trim((string) $f["estado"]) : "";
+            $nombre = isset($f["nombre"]) ? $f["nombre"] : "";
+            $marca = isset($f["marca"]) ? $f["marca"] : "";
+            $rec = self::resolverRecomendado($linea, $tipo, $nombre, $marca);
+            $recomendado = $rec["codigo"];
+            $raw = array_key_exists("cod_producto_sunat", $f) ? $f["cod_producto_sunat"] : null;
+            if ($raw === null) {
+                $modo = "recomendado";
+                $codPropio = null;
+                $efectivo = $recomendado;
+            } elseif (trim((string) $raw) === "") {
+                $modo = "vacio";
+                $codPropio = "";
+                $efectivo = "";
+            } else {
+                $modo = "override";
+                $codPropio = preg_replace('/[^0-9]/', '', (string) $raw);
+                $efectivo = $codPropio;
+            }
+            if ($efectivo === "") {
+                $sinCodigo++;
+            } else {
+                if (!isset($conteo[$efectivo])) {
+                    $conteo[$efectivo] = 0;
+                }
+                $conteo[$efectivo]++;
+            }
+            $out[] = array(
+                "modelo" => $f["modelo"],
+                "nombre" => $f["nombre"],
+                "marca" => $f["marca"],
+                "linea" => $linea,
+                "tipo" => $tipo,
+                "estado" => $estado,
+                "imagen" => isset($f["imagen"]) ? $f["imagen"] : "",
+                "recomendado" => $recomendado,
+                "recomendado_origen" => $rec["origen"],
+                "recomendado_desc" => $recomendado !== "" && isset($cat[$recomendado]) ? $cat[$recomendado] : self::descripcionCatalogo25($recomendado),
+                "recomendado_uso" => $recomendado !== "" && isset($uso[$recomendado]) ? $uso[$recomendado] : "",
+                "modo" => $modo,
+                "cod_propio" => $codPropio,
+                "efectivo" => $efectivo,
+                "efectivo_desc" => $efectivo !== "" && isset($cat[$efectivo]) ? $cat[$efectivo] : self::descripcionCatalogo25($efectivo),
+                "efectivo_uso" => $efectivo !== "" && isset($uso[$efectivo]) ? $uso[$efectivo] : "",
+                "sin_efectivo" => $efectivo === "" ? 1 : 0,
+            );
+        }
+
+        $resumen = array();
+        foreach ($cat as $codigo => $nombre) {
+            $n = isset($conteo[$codigo]) ? (int) $conteo[$codigo] : 0;
+            $grupo = self::grupoCatalogo25($codigo);
+            $resumen[] = array(
+                "codigo" => $codigo,
+                "nombre" => $nombre,
+                "uso" => isset($uso[$codigo]) ? $uso[$codigo] : "",
+                "modelos" => $n,
+                "grupo" => $grupo,
+                "grupo_label" => self::etiquetaGrupoCatalogo25($grupo),
+            );
+            unset($conteo[$codigo]);
+        }
+        // Códigos efectivos fuera de la lista corta (por si hay override raro)
+        foreach ($conteo as $codigo => $n) {
+            $grupo = self::grupoCatalogo25($codigo);
+            $resumen[] = array(
+                "codigo" => $codigo,
+                "nombre" => self::descripcionCatalogo25($codigo) ?: "Otro",
+                "uso" => "Código fuera de la lista habitual",
+                "modelos" => (int) $n,
+                "grupo" => $grupo,
+                "grupo_label" => self::etiquetaGrupoCatalogo25($grupo),
+            );
+        }
+        $resumen[] = array(
+            "codigo" => "",
+            "nombre" => "Sin código",
+            "uso" => "No se enviará ItemClassificationCode en el CPE",
+            "modelos" => $sinCodigo,
+            "grupo" => "otro",
+            "grupo_label" => "Otros",
+        );
+
+        usort($resumen, function ($a, $b) {
+            $orden = array("prenda" => 0, "mp" => 1, "impreso" => 2, "otro" => 3);
+            $ga = isset($orden[$a["grupo"]]) ? $orden[$a["grupo"]] : 9;
+            $gb = isset($orden[$b["grupo"]]) ? $orden[$b["grupo"]] : 9;
+            if ($ga !== $gb) {
+                return $ga - $gb;
+            }
+            return strcmp((string) $a["codigo"], (string) $b["codigo"]);
+        });
+
+        return array("modelos" => $out, "resumen" => $resumen, "total_modelos" => count($out));
+    }
+
+    /**
+     * Guarda modo del modelo: recomendado | vacio | override (+ codigo 8 dígitos).
+     */
+    public static function ctrGuardarCodigoSunatModelo($in)
+    {
+        if (!ModeloExportacion::mdlTieneCodProductoSunat()) {
+            return array("ok" => false, "msg" => "Falta la columna modelojf.cod_producto_sunat. Ejecutar docs/sql/catalogo25-fase1-modelo.sql.");
+        }
+        if (!self::puedeEditarPrecios()) {
+            return array("ok" => false, "msg" => "Sin permiso para editar códigos de modelo.");
+        }
+        $modelo = self::t(isset($in["modelo"]) ? $in["modelo"] : "", 20);
+        if ($modelo === "" || !ModeloExportacion::mdlModeloFacturable($modelo)) {
+            return array("ok" => false, "msg" => "Modelo no válido (solo activo o descontinuado).");
+        }
+        $modo = isset($in["modo"]) ? trim((string) $in["modo"]) : "recomendado";
+        if ($modo === "recomendado") {
+            $ok = ModeloExportacion::mdlGuardarCodigoSunatModelo($modelo, null);
+        } elseif ($modo === "vacio") {
+            $ok = ModeloExportacion::mdlGuardarCodigoSunatModelo($modelo, "");
+        } else {
+            $codigo = preg_replace('/[^0-9]/', '', isset($in["codigo"]) ? (string) $in["codigo"] : "");
+            if (strlen($codigo) !== 8) {
+                return array("ok" => false, "msg" => "El código debe tener 8 dígitos.");
+            }
+            $cat = self::catalogo25Intima();
+            if (!isset($cat[$codigo])) {
+                return array("ok" => false, "msg" => "Código no está en la lista permitida de ropa interior.");
+            }
+            $ok = ModeloExportacion::mdlGuardarCodigoSunatModelo($modelo, $codigo);
+        }
+        if (!$ok) {
+            return array("ok" => false, "msg" => "No se pudo guardar.");
+        }
+        $pack = self::ctrModelosCodigoSunat();
+        $fila = null;
+        foreach ($pack["modelos"] as $t) {
+            if ((string) $t["modelo"] === (string) $modelo) {
+                $fila = $t;
+                break;
+            }
+        }
+        return array("ok" => true, "fila" => $fila, "resumen" => $pack["resumen"], "total_modelos" => $pack["total_modelos"]);
+    }
+
+    /** Lote: «Usar recomendado» solo en modelos sin override manual. */
+    public static function ctrAplicarRecomendadoModelos($in)
+    {
+        if (!ModeloExportacion::mdlTieneCodProductoSunat()) {
+            return array("ok" => false, "msg" => "Falta la columna modelojf.cod_producto_sunat. Ejecutar docs/sql/catalogo25-fase1-modelo.sql.");
+        }
+        if (!self::puedeEditarPrecios()) {
+            return array("ok" => false, "msg" => "Sin permiso para editar códigos de modelo.");
+        }
+        $lista = array();
+        if (isset($in["modelos"]) && is_array($in["modelos"])) {
+            $lista = $in["modelos"];
+        } elseif (isset($in["modelos"]) && is_string($in["modelos"])) {
+            $lista = preg_split('/\s*,\s*/', $in["modelos"]);
+        }
+        $res = ModeloExportacion::mdlAplicarRecomendadoModelos($lista);
+        $pack = self::ctrModelosCodigoSunat();
+        return array(
+            "ok" => true,
+            "actualizados" => (int) $res["actualizados"],
+            "omitidos" => (int) $res["omitidos"],
+            "resumen" => $pack["resumen"],
+            "total_modelos" => $pack["total_modelos"],
+        );
+    }
 }

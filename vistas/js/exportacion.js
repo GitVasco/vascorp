@@ -1,7 +1,6 @@
-/* Exportación: configuración (#expConfig) — clientes del exterior (solo consulta) y partidas por línea. */
+/* Exportación: configuración (#expConfig) — clientes del exterior y precios lista 1. */
 (function ($) {
     var URL = "ajax/exportacion.ajax.php";
-    var partidas = [];
 
     function esc(s) { return $("<div>").text(s == null ? "" : s).html().replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
     function err(msg) { swal({ type: "warning", title: "Atención", text: msg }); }
@@ -17,9 +16,6 @@
             }
         } catch (e) {}
         err(m);
-    }
-    function estado(activo) {
-        return String(activo) === "1" ? "<span class='label label-success'>Activa</span>" : "<span class='label label-default'>Inactiva</span>";
     }
     var TIPOS_DOC = { "0": "Sin documento", "1": "DNI", "4": "C. Extra.", "6": "RUC", "7": "Pasaporte", "A": "C. Diplom.", "B": "Doc. país residencia", "C": "Tax ID", "D": "Identification Number", "E": "Tarjeta Andina" };
 
@@ -225,63 +221,21 @@
         }).fail(ajaxErr);
     }
 
-    /* =====================================================
-       PARTIDAS POR LÍNEA
-    ===================================================== */
-    var tablaPartidas;
-    function iniciarPartidas() {
-        tablaPartidas = $("#expTablaPartidas").DataTable({
-            order: [[0, "asc"]],
-            autoWidth: false,
-            pageLength: 25,
-            language: { emptyTable: "No hay líneas", search: "Buscar:", lengthMenu: "Mostrar _MENU_", info: "_TOTAL_ línea(s)", paginate: { next: "Sig.", previous: "Ant." } },
-            columns: [
-                { data: "linea", render: function (v) { return "<b>" + esc(v) + "</b>"; } },
-                { data: "partida", className: "exp-nowrap", render: function (v) { return v ? esc(v) : "<span class='text-muted'>Sin código</span>"; } },
-                { data: "descripcion", render: function (v) { return esc(v); } },
-                { data: null, className: "text-center", render: function (r) { return r.partida ? estado(r.activo) : ""; } },
-                { data: null, orderable: false, className: "text-center", render: function (r) {
-                    return "<button class='btn btn-xs btn-warning expEditarPartida' data-linea='" + esc(r.linea) + "' title='Editar'><i class='fa fa-pencil'></i></button>";
-                } }
-            ]
-        });
-        $("#expTablaPartidas").on("click", ".expEditarPartida", function () {
-            var l = String($(this).attr("data-linea"));
-            var p = $.grep(partidas, function (x) { return String(x.linea) === l; })[0] || { linea: l };
-            $("#expPLinea").val(p.linea);
-            $("#expPLineaTxt").text(p.linea);
-            $("#expPPartida").val(p.partida || "");
-            $("#expPDescripcion").val(p.descripcion || "");
-            $("#expPActivo").prop("checked", !p.partida || String(p.activo) === "1");
-            $("#expModalPartida").modal("show");
-        });
-    }
-
-    function cargarPartidas() {
-        $.getJSON(URL, { accion: "partidas" }, function (r) {
-            partidas = r.datos || [];
-            tablaPartidas.clear().rows.add(partidas).draw();
-        }).fail(ajaxErr);
-    }
-
     $(function () {
         if (!$("#expConfig").length) return;
         iniciarClientes();
         iniciarModelos();
-        iniciarPartidas();
         iniciarFx();
         cargarConfig();
         cargarModelos();
-        cargarPartidas();
         cargarFx();
-        $("a[href='#expTabModelos'], a[href='#expTabPartidas'], a[href='#expTabArchivo']").on("shown.bs.tab", function () {
+        $("a[href='#expTabModelos'], a[href='#expTabArchivo']").on("shown.bs.tab", function () {
             tablaModelos.columns.adjust();
-            tablaPartidas.columns.adjust();
             tablaFx.columns.adjust();
         });
 
-        // Pestaña activa en la URL (#clientes, #modelos, #partidas, #archivo)
-        var TABS = { clientes: "#expTabClientes", modelos: "#expTabModelos", partidas: "#expTabPartidas", archivo: "#expTabArchivo" };
+        // Pestaña activa en la URL (#clientes, #modelos, #archivo)
+        var TABS = { clientes: "#expTabClientes", modelos: "#expTabModelos", archivo: "#expTabArchivo" };
         $("#expConfig .nav-tabs a[data-toggle='tab']").on("shown.bs.tab", function () {
             var destino = $(this).attr("href");
             for (var k in TABS) {
@@ -294,19 +248,5 @@
         if (TABS[hashInicial]) {
             $("#expConfig .nav-tabs a[href='" + TABS[hashInicial] + "']").tab("show");
         }
-
-        $("#expGuardarPartida").on("click", function () {
-            $.post(URL, {
-                accion: "guardar-partida",
-                linea: $("#expPLinea").val(),
-                partida: $.trim($("#expPPartida").val()),
-                descripcion: $.trim($("#expPDescripcion").val()),
-                activo: $("#expPActivo").is(":checked") ? 1 : 0
-            }, function () {
-                $("#expModalPartida").modal("hide");
-                ok("Código guardado");
-                cargarPartidas();
-            }, "json").fail(ajaxErr);
-        });
     });
 })(jQuery);

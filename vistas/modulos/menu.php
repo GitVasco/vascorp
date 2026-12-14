@@ -1613,6 +1613,7 @@
                                         $_GET["ruta"] == "ver-nota-credito" ||
                                         $_GET["ruta"] == "editar-nota-credito" ||
                                         $_GET["ruta"] == "procesar-ce" ||
+                                        $_GET["ruta"] == "codigos-producto-sunat" ||
                                         $_GET["ruta"] == "reportes-ventas" ||
                                         $_GET["ruta"] == "notas-credito" ||
                                         $_GET["ruta"] == "errores" ||
@@ -1695,6 +1696,17 @@
 
                                 <i class="fa fa-plane"></i>
                                 <span>Procesar CE</span>
+
+                            </a>
+
+                        </li>
+
+                        <li class="<?php if ($_GET["ruta"] == "codigos-producto-sunat") echo 'active'; ?>">
+
+                            <a href="codigos-producto-sunat">
+
+                                <i class="fa fa-barcode"></i>
+                                <span>Códigos producto SUNAT</span>
 
                             </a>
 
