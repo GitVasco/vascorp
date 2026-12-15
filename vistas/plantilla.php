@@ -1235,7 +1235,7 @@ CUERPO DOCUMENTO
     <script src="vistas/js/modelo-color-taller.js?v=9"></script>
     <?php } ?>
     <?php if (isset($_GET["ruta"]) && $_GET["ruta"] == "programacion-taller-semana") { ?>
-    <script src="vistas/js/programacion-taller-semana.js?v=26"></script>
+    <script src="vistas/js/programacion-taller-semana.js?v=27"></script>
     <?php } ?>
     <?php if (isset($_GET["ruta"]) && $_GET["ruta"] == "seguimiento-recetas") { ?>
     <script src="vistas/js/seguimiento-recetas.js?v=12"></script>

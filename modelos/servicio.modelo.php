@@ -1973,6 +1973,33 @@ class ModeloServicios
 		$stmt = null;
 	}
 
+	/**
+	 * Asigna la guía al servicio del día solo si aún no tiene.
+	 * Evita pisar una guía ya cargada al sumar más líneas al mismo código.
+	 */
+	static public function mdlActualizarGuiaSiVacia($codigo, $guia)
+	{
+		$guia = trim((string) $guia);
+		$codigo = trim((string) $codigo);
+		if ($guia === "" || $codigo === "") {
+			return "ok";
+		}
+
+		$stmt = Conexion::conectar()->prepare(
+			"UPDATE serviciosjf
+			 SET guia = :guia
+			 WHERE codigo = :codigo
+			   AND (guia IS NULL OR guia = '')"
+		);
+		$stmt->bindParam(":guia", $guia, PDO::PARAM_STR);
+		$stmt->bindParam(":codigo", $codigo, PDO::PARAM_STR);
+
+		$ok = $stmt->execute();
+		$stmt = null;
+
+		return $ok ? "ok" : "error";
+	}
+
 	static public function mdlAniosHistorialServicios()
 	{
 		$stmt = Conexion::conectar()->prepare(

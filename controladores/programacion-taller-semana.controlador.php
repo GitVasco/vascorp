@@ -1635,7 +1635,6 @@ class ControladorProgramacionTallerSemana
 		$usuario = isset($_SESSION["id"]) ? (string) $_SESSION["id"] : self::ctrUsuarioSesion();
 		$procesados = 0;
 		$errores = array();
-		$necesitaGuia = false;
 
 		$pendientes = array();
 		foreach ($items as $item) {
@@ -1659,9 +1658,6 @@ class ControladorProgramacionTallerSemana
 			if ($cantidad > (int) $fila["alm_corte"]) {
 				$cantidad = (int) $fila["alm_corte"];
 			}
-			if (!empty($fila["es_interno"])) {
-				$necesitaGuia = true;
-			}
 			$pendientes[] = array(
 				"articulo" => $articulo,
 				"cantidad" => $cantidad,
@@ -1677,8 +1673,9 @@ class ControladorProgramacionTallerSemana
 				"errores" => $errores
 			);
 		}
-		if ($necesitaGuia && $guia === "") {
-			return array("ok" => false, "mensaje" => "La guía es obligatoria para talleres internos");
+		// Guía obligatoria: internos (cabecera taller) y externos (serviciosjf.guia).
+		if ($guia === "") {
+			return array("ok" => false, "mensaje" => "Indique el número de guía");
 		}
 
 		self::ctrAsegurarDepsMandarTaller();
@@ -1795,6 +1792,8 @@ class ControladorProgramacionTallerSemana
 				));
 				if ($detalle == "ok") {
 					ModeloServicios::mdlSumarTotalServicio($codigoServicio, $cantidadUsada);
+					// La guía iba solo a entaller_cabjf; en externos debe quedar en el servicio.
+					ModeloServicios::mdlActualizarGuiaSiVacia($codigoServicio, $guia);
 				} else {
 					$aviso = trim($aviso . " no se pudo guardar el detalle de servicio");
 				}

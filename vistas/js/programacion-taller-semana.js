@@ -1759,20 +1759,16 @@ function mandarLoteEnvPts() {
         toastPts("Marca al menos una talla", "warning");
         return;
     }
-    var necesitaGuia = false;
     var semanas = {};
     $("#tablaEnviarPts tbody .chkEnvPts:checked").each(function () {
         var row = $(this).closest("tr").data("row");
-        if (row && parseInt(row.es_interno, 10) === 1) {
-            necesitaGuia = true;
-        }
         if (row && row.semana) {
             semanas[String(row.anio) + "-" + String(row.semana)] = true;
         }
     });
     var guia = $.trim($("#envGuiaPts").val() || "");
-    if (necesitaGuia && !guia) {
-        toastPts("Indica la guía (taller interno)", "warning");
+    if (!guia) {
+        toastPts("Indica el número de guía", "warning");
         $("#envGuiaPts").focus();
         return;
     }

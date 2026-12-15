@@ -206,6 +206,7 @@ class ControladorCortes
                             $respuestaDetalle = ModeloServicios::mdlGuardarDetallesServicios("servicios_detallejf", $datosDetalle);
                             if ($respuestaDetalle == "ok") {
                                 ModeloServicios::mdlSumarTotalServicio($codigoServicio, $cantidadUsada);
+                                ModeloServicios::mdlActualizarGuiaSiVacia($codigoServicio, isset($_POST["nuevaGuia"]) ? $_POST["nuevaGuia"] : "");
                             } else {
                                 $avisoParcial = trim($avisoParcial . " No se pudo guardar el detalle de servicio para $articulo.");
                             }
@@ -391,6 +392,7 @@ class ControladorCortes
                     $respuestaDetalle = ModeloServicios::mdlGuardarDetallesServicios("servicios_detallejf", $datosDetalle);
                     if ($respuestaDetalle == "ok") {
                         ModeloServicios::mdlSumarTotalServicio($codigoServicio, $cantidadUsadaT);
+                        ModeloServicios::mdlActualizarGuiaSiVacia($codigoServicio, isset($_POST["nuevaGuiaT"]) ? $_POST["nuevaGuiaT"] : "");
                     } else {
                         $errores[] = $articulo . ": no se pudo guardar el detalle de servicio";
                     }
