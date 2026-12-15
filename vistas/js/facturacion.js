@@ -2658,7 +2658,19 @@ $(".btnGenerarReporteVenta").click(function () {
             );
         }
     } else {
-        window.location = "vistas/reportes_excel/reporte_ventas.xlsx";
+        window.location =
+            "vistas/reportes_excel/rpt_reportes_ventas.php?optipo=" +
+            encodeURIComponent(optipo) +
+            "&opdocumento=" +
+            encodeURIComponent(opdocumento) +
+            "&impuesto=" +
+            encodeURIComponent(impuesto) +
+            "&vend=" +
+            encodeURIComponent(vend) +
+            "&inicio=" +
+            encodeURIComponent(inicio) +
+            "&fin=" +
+            encodeURIComponent(fin);
     }
 });
 
