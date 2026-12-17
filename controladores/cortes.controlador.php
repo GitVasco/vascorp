@@ -187,7 +187,7 @@ class ControladorCortes
                         ModeloArticulos::mdlActualizarServicioCorte($articulo, $cantidadUsada, false);
 
                         $sector = $tallerCab;
-                        $codigoServicio = ModeloServicios::mdlObtenerOCrearServicioDelDia($sector, $_POST["usuario"]);
+                        $codigoServicio = ModeloServicios::mdlObtenerOCrearServicioDelDia($sector, $_POST["usuario"], isset($_POST["nuevaGuia"]) ? $_POST["nuevaGuia"] : "");
 
                         $avisoParcial = "";
                         if ($cantidadUsada < $cantidadPedida) {
@@ -378,7 +378,7 @@ class ControladorCortes
                 ModeloArticulos::mdlActualizarServicioCorte($articulo, $cantidadUsadaT, false);
 
                 $sector = $tallerCab;
-                $codigoServicio = ModeloServicios::mdlObtenerOCrearServicioDelDia($sector, $_POST["usuario"]);
+                $codigoServicio = ModeloServicios::mdlObtenerOCrearServicioDelDia($sector, $_POST["usuario"], isset($_POST["nuevaGuiaT"]) ? $_POST["nuevaGuiaT"] : "");
 
                 if ($codigoServicio) {
                     $datosDetalle = array(

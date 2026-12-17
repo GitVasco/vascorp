@@ -73,8 +73,16 @@ class ModeloServicios
 	// Método para guardar los servicios
 	static public function mdlGuardarServicios($tabla, $datos)
 	{
+		$guia = isset($datos["guia"]) ? trim((string) $datos["guia"]) : "";
+		if (strlen($guia) > 20) {
+			$guia = substr($guia, 0, 20);
+		}
 
-		$sql = "INSERT INTO $tabla(codigo,usuario,taller,total,fecha,estado) VALUES (:codigo,:usuario,:taller,:total,:fecha,:estado)";
+		if ($guia !== "") {
+			$sql = "INSERT INTO $tabla(codigo,usuario,taller,total,fecha,estado,guia) VALUES (:codigo,:usuario,:taller,:total,:fecha,:estado,:guia)";
+		} else {
+			$sql = "INSERT INTO $tabla(codigo,usuario,taller,total,fecha,estado) VALUES (:codigo,:usuario,:taller,:total,:fecha,:estado)";
+		}
 
 		$stmt = Conexion::conectar()->prepare($sql);
 
@@ -84,6 +92,9 @@ class ModeloServicios
 		$stmt->bindParam(":total", $datos["total"], PDO::PARAM_STR);
 		$stmt->bindParam(":fecha", $datos["fecha"], PDO::PARAM_STR);
 		$stmt->bindParam(":estado", $datos["estado"], PDO::PARAM_STR);
+		if ($guia !== "") {
+			$stmt->bindParam(":guia", $guia, PDO::PARAM_STR);
+		}
 
 		if ($stmt->execute()) {
 
@@ -1720,33 +1731,119 @@ class ModeloServicios
 	}
 
 	/*
-	* Obtener el servicio del día para un taller o crear uno nuevo si no existe
+	* Servicio del día para un taller.
+	* Con guía: reutiliza el que ya tiene ESE número, o el del día que aún está vacío
+	* (y le graba la guía). Si el del día ya tiene otro número, abre un servicio nuevo.
+	* Sin guía: primer servicio del día, como antes.
 	*/
-	static public function mdlObtenerOCrearServicioDelDia($taller, $usuario)
+	static public function mdlObtenerOCrearServicioDelDia($taller, $usuario, $guia = "")
 	{
+		$taller = trim((string) $taller);
+		$guia = trim((string) $guia);
+		if (strlen($guia) > 20) {
+			$guia = substr($guia, 0, 20);
+		}
+		if ($taller === "") {
+			return null;
+		}
+
+		if ($guia !== "") {
+			$conGuia = self::mdlBuscarServicioDelDia($taller, $guia, false);
+			if ($conGuia) {
+				return $conGuia;
+			}
+
+			$vacio = self::mdlBuscarServicioDelDia($taller, "", true);
+			if ($vacio) {
+				self::mdlActualizarGuiaSiVacia($vacio, $guia);
+				if (self::mdlGuiaDeServicio($vacio) === $guia) {
+					return $vacio;
+				}
+				$conGuia = self::mdlBuscarServicioDelDia($taller, $guia, false);
+				if ($conGuia) {
+					return $conGuia;
+				}
+			}
+
+			return self::mdlCrearServicioDelDia($taller, $usuario, $guia);
+		}
+
 		$primerServicio = self::mdlPrimerServicio($taller);
-		if ($primerServicio && isset($primerServicio["codigo"])) {
+		if ($primerServicio && isset($primerServicio["codigo"]) && $primerServicio["codigo"] !== "") {
 			return $primerServicio["codigo"];
 		}
 
-		$ultimo = self::mdlUltimoServicio("serviciosjf");
-		$ultimoNumero = ($ultimo && isset($ultimo["ultimo_codigo"])) ? (int) $ultimo["ultimo_codigo"] : 1;
-		$codigo = $taller . str_pad($ultimoNumero, 4, "0", STR_PAD_LEFT);
+		return self::mdlCrearServicioDelDia($taller, $usuario, "");
+	}
 
+	/** Servicio activo de hoy: con esa guía, o el primero que aún no tiene guía. */
+	static private function mdlBuscarServicioDelDia($taller, $guia, $soloVacia)
+	{
+		if ($soloVacia) {
+			$sql = "SELECT codigo
+				FROM serviciosjf
+				WHERE taller = :taller
+				  AND DATE(fecha) = DATE(NOW())
+				  AND estado = 'ACTIVO'
+				  AND (guia IS NULL OR TRIM(guia) = '')
+				ORDER BY id ASC
+				LIMIT 1";
+		} else {
+			$sql = "SELECT codigo
+				FROM serviciosjf
+				WHERE taller = :taller
+				  AND DATE(fecha) = DATE(NOW())
+				  AND estado = 'ACTIVO'
+				  AND TRIM(guia) = :guia
+				ORDER BY id ASC
+				LIMIT 1";
+		}
+
+		$stmt = Conexion::conectar()->prepare($sql);
+		$stmt->bindValue(":taller", $taller, PDO::PARAM_STR);
+		if (!$soloVacia) {
+			$stmt->bindValue(":guia", $guia, PDO::PARAM_STR);
+		}
+		$stmt->execute();
+		$fila = $stmt->fetch(PDO::FETCH_ASSOC);
+		$stmt = null;
+
+		if (!$fila || !isset($fila["codigo"]) || trim((string) $fila["codigo"]) === "") {
+			return null;
+		}
+
+		return trim((string) $fila["codigo"]);
+	}
+
+	static private function mdlCrearServicioDelDia($taller, $usuario, $guia)
+	{
 		date_default_timezone_set("America/Lima");
 		$fecha = new DateTime();
 
-		$datos = array(
-			"codigo" => $codigo,
-			"taller" => $taller,
-			"usuario" => $usuario,
-			"total" => 0,
-			"fecha" => $fecha->format("Y-m-d H:i:s"),
-			"estado" => "ACTIVO"
-		);
+		for ($intento = 0; $intento < 5; $intento++) {
+			$ultimo = self::mdlUltimoServicio("serviciosjf");
+			$ultimoNumero = ($ultimo && isset($ultimo["ultimo_codigo"])) ? (int) $ultimo["ultimo_codigo"] : 1;
+			$codigo = $taller . str_pad($ultimoNumero + $intento, 4, "0", STR_PAD_LEFT);
+			if (self::mdlGuiaDeServicio($codigo) !== null) {
+				continue;
+			}
 
-		if (self::mdlGuardarServicios("serviciosjf", $datos) === "ok") {
-			return $codigo;
+			$datos = array(
+				"codigo" => $codigo,
+				"taller" => $taller,
+				"usuario" => $usuario,
+				"total" => 0,
+				"fecha" => $fecha->format("Y-m-d H:i:s"),
+				"estado" => "ACTIVO",
+				"guia" => $guia
+			);
+
+			if (self::mdlGuardarServicios("serviciosjf", $datos) !== "ok") {
+				continue;
+			}
+			if ($guia === "" || self::mdlGuiaDeServicio($codigo) === $guia) {
+				return $codigo;
+			}
 		}
 
 		return null;
@@ -1974,30 +2071,58 @@ class ModeloServicios
 	}
 
 	/**
-	 * Asigna la guía al servicio del día solo si aún no tiene.
-	 * Evita pisar una guía ya cargada al sumar más líneas al mismo código.
+	 * Asigna la guía al servicio solo si aún no tiene.
+	 * No pisa una guía ya cargada: otro número el mismo día va a otro servicio.
 	 */
 	static public function mdlActualizarGuiaSiVacia($codigo, $guia)
 	{
 		$guia = trim((string) $guia);
 		$codigo = trim((string) $codigo);
+		if (strlen($guia) > 20) {
+			$guia = substr($guia, 0, 20);
+		}
 		if ($guia === "" || $codigo === "") {
 			return "ok";
 		}
 
-		$stmt = Conexion::conectar()->prepare(
-			"UPDATE serviciosjf
-			 SET guia = :guia
-			 WHERE codigo = :codigo
-			   AND (guia IS NULL OR guia = '')"
-		);
-		$stmt->bindParam(":guia", $guia, PDO::PARAM_STR);
-		$stmt->bindParam(":codigo", $codigo, PDO::PARAM_STR);
+		try {
+			$stmt = Conexion::conectar()->prepare(
+				"UPDATE serviciosjf
+				 SET guia = :guia
+				 WHERE codigo = :codigo
+				   AND (guia IS NULL OR TRIM(guia) = '')"
+			);
+			$stmt->bindValue(":guia", $guia, PDO::PARAM_STR);
+			$stmt->bindValue(":codigo", $codigo, PDO::PARAM_STR);
 
-		$ok = $stmt->execute();
+			$ok = $stmt->execute();
+			$stmt = null;
+
+			return $ok ? "ok" : "error";
+		} catch (Exception $e) {
+			return "error";
+		}
+	}
+
+	/** Guía guardada en el servicio, o null si el código no existe. */
+	static public function mdlGuiaDeServicio($codigo)
+	{
+		$codigo = trim((string) $codigo);
+		if ($codigo === "") {
+			return null;
+		}
+
+		$stmt = Conexion::conectar()->prepare("SELECT guia FROM serviciosjf WHERE codigo = :codigo LIMIT 1");
+		$stmt->bindValue(":codigo", $codigo, PDO::PARAM_STR);
+		$stmt->execute();
+		$fila = $stmt->fetch(PDO::FETCH_ASSOC);
 		$stmt = null;
 
-		return $ok ? "ok" : "error";
+		if (!$fila) {
+			return null;
+		}
+
+		return trim((string) $fila["guia"]);
 	}
 
 	static public function mdlAniosHistorialServicios()

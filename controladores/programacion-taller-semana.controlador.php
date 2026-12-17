@@ -1673,9 +1673,12 @@ class ControladorProgramacionTallerSemana
 				"errores" => $errores
 			);
 		}
-		// Guía obligatoria: internos (cabecera taller) y externos (serviciosjf.guia).
+		// Guía obligatoria: internos (cabecera taller) y externos (serviciosjf.guia, varchar 20).
 		if ($guia === "") {
 			return array("ok" => false, "mensaje" => "Indique el número de guía");
+		}
+		if (strlen($guia) > 20) {
+			return array("ok" => false, "mensaje" => "La guía no puede tener más de 20 caracteres");
 		}
 
 		self::ctrAsegurarDepsMandarTaller();
@@ -1781,7 +1784,7 @@ class ControladorProgramacionTallerSemana
 			}
 		} else {
 			ModeloArticulos::mdlActualizarServicioCorte($articulo, $cantidadUsada, false);
-			$codigoServicio = ModeloServicios::mdlObtenerOCrearServicioDelDia($taller, $usuario);
+			$codigoServicio = ModeloServicios::mdlObtenerOCrearServicioDelDia($taller, $usuario, $guia);
 			if ($codigoServicio) {
 				$detalle = ModeloServicios::mdlGuardarDetallesServicios("servicios_detallejf", array(
 					"articulo" => $articulo,
@@ -1792,13 +1795,19 @@ class ControladorProgramacionTallerSemana
 				));
 				if ($detalle == "ok") {
 					ModeloServicios::mdlSumarTotalServicio($codigoServicio, $cantidadUsada);
-					// La guía iba solo a entaller_cabjf; en externos debe quedar en el servicio.
-					ModeloServicios::mdlActualizarGuiaSiVacia($codigoServicio, $guia);
+					$guiaEnServicio = ModeloServicios::mdlGuiaDeServicio($codigoServicio);
+					if ($guiaEnServicio !== $guia) {
+						ModeloServicios::mdlActualizarGuiaSiVacia($codigoServicio, $guia);
+						$guiaEnServicio = ModeloServicios::mdlGuiaDeServicio($codigoServicio);
+					}
+					if ($guiaEnServicio !== $guia) {
+						$aviso = trim($aviso . " la guía $guia no quedó en el servicio $codigoServicio");
+					}
 				} else {
 					$aviso = trim($aviso . " no se pudo guardar el detalle de servicio");
 				}
 			} else {
-				$aviso = trim($aviso . " no se pudo crear el servicio del día");
+				$aviso = trim($aviso . " no se pudo registrar la guía en el servicio");
 			}
 		}
 

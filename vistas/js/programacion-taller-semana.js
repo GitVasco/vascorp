@@ -12,7 +12,7 @@ var ptsUrlSyncLock = false;
 var ptsInicializado = false;
 var ptsStatsTimer = null;
 
-function toastPts(mensaje, tipo) {
+function toastPts(mensaje, tipo, duracion) {
     var $t = $("#toastPts");
     if (!$t.length) {
         $t = $('<div id="toastPts" class="pts-toast" role="status" aria-live="polite"></div>').appendTo("body");
@@ -27,7 +27,7 @@ function toastPts(mensaje, tipo) {
     if (ptsToastTimer) clearTimeout(ptsToastTimer);
     ptsToastTimer = setTimeout(function () {
         $t.fadeOut(220);
-    }, 2800);
+    }, duracion || 2800);
 }
 
 function escaparPts(t) {
@@ -1794,9 +1794,12 @@ function mandarLoteEnvPts() {
         $.post("ajax/programacion-taller-semana.ajax.php", payload, function (resp) {
             $("#btnMandarEnvPts").html('Mandar seleccionados <span id="nSelEnvPts">(0)</span>');
             if (resp && resp.ok) {
-                toastPts(resp.mensaje || "Enviado a taller", "success");
+                var msgEnv = resp.mensaje || "Enviado a taller";
                 if (resp.errores && resp.errores.length) {
-                    console.warn("Avisos envío PTS", resp.errores);
+                    msgEnv += " · " + resp.errores.join(" · ");
+                    toastPts(msgEnv, "warning", 8000);
+                } else {
+                    toastPts(msgEnv, "success");
                 }
                 cargarArticulosEnviarPts();
                 cargarProgramadosPts({ stats: false });

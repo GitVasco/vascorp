@@ -446,7 +446,7 @@ if (!$infoEnvHasta) {
                                 </div>
                                 <div class="pts-filtro" style="min-width:140px;max-width:180px;">
                                     <label>Guía</label>
-                                    <input type="text" class="form-control input-sm" id="envGuiaPts" placeholder="Obligatoria" maxlength="40">
+                                    <input type="text" class="form-control input-sm" id="envGuiaPts" placeholder="Obligatoria" maxlength="20">
                                 </div>
                                 <div class="pts-filtro" style="min-width:190px;">
                                     <label>&nbsp;</label>
