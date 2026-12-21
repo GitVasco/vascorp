@@ -1259,6 +1259,12 @@ class ControladorVascoSync
         } elseif (isset($results["error"])) {
             $msg .= ": " . $results["error"];
         }
+        if (!empty($results["account"])) {
+            $msg .= " | Cliente: " . $results["account"];
+        }
+        if (!empty($results["detail"])) {
+            $msg .= " | Detalle: " . $results["detail"];
+        }
 
         return array(
             "ok" => false,

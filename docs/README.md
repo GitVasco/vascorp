@@ -44,6 +44,7 @@ Planes de módulos comerciales: [`comercial/`](comercial/).
 | [`comercial/PLAN_PROYECCION_COMERCIAL_MODELOS.md`](comercial/PLAN_PROYECCION_COMERCIAL_MODELOS.md) | Proyección oficial de ventas por modelo |
 | [`comercial/PLAN_APLICACION_PAGOS.md`](comercial/PLAN_APLICACION_PAGOS.md) | Cuadre de ventas del día: docs del cajero + OP/efectivo/Yape, sin tocar cte hasta validar |
 | [`comercial/ROLLBACK_ELIMINAR_CANCELACION.md`](comercial/ROLLBACK_ELIMINAR_CANCELACION.md) | Rollback: borrar abono/renovación en `/ver-cuentas` |
+| [`comercial/reportes/clientes-mayor-50-vendedores-08.md`](comercial/reportes/clientes-mayor-50-vendedores-08.md) | Excel: clientes con boleta/factura desde S/ 50 por vendedor 08 (base sorteo navideño) (cómo regenerarlo) |
 
 ---
 
