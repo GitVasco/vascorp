@@ -1317,6 +1317,9 @@ CUERPO DOCUMENTO
     <script src="vistas/js/helpdesk.js?v=52"></script>
     <script src="vistas/js/helpdesk-indicadores.js?v=7"></script>
     <?php } ?>
+    <?php if (isset($_GET["ruta"]) && $_GET["ruta"] == "errores") { ?>
+    <script src="vistas/js/errores-ventas.js?v=<?php echo @filemtime("vistas/js/errores-ventas.js"); ?>"></script>
+    <?php } ?>
     <?php if (isset($_GET["ruta"]) && $_GET["ruta"] == "utilidades") { ?>
     <script src="vistas/js/utilidades.js?v=32"></script>
     <?php } ?>

@@ -161,7 +161,8 @@
                     "ABONO" => "Abono",
                     "EDITAR_ABONO" => "Edición de abono",
                     "ELIMINAR_ABONO" => "Borró abono",
-                    "RENOVAR" => "Renovación"
+                    "RENOVAR" => "Renovación",
+                    "CORREGIR_ERRORES" => "Corrección desde Errores"
                 );
                 $vcCampoLbl = array(
                     "cliente" => "Cliente",
