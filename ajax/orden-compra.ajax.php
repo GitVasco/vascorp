@@ -1,5 +1,6 @@
 <?php
 session_start();
+require_once "../controladores/permisos-modulos.config.php";
 require_once "../controladores/orden-compra.controlador.php";
 require_once "../modelos/orden-compra.modelo.php";
 require_once "../controladores/maestras.controlador.php";
@@ -54,16 +55,31 @@ class AjaxOrdenCompra{
 		echo $respuesta;
 	}
 
-	public function ajaxCerrarDetalleOrdenCompra2(){
-		$detalleCod=$this->detalleCerrarCod;
-		$detalleNro=$this->detalleCerrarNro;
-		$datos = array ("Nro" => $detalleNro,
-						 "CodPro" => $detalleCod,
-						 "estac"=>"CER");
-		
-		$respuestaCerrado = ModeloOrdenCompra::mdlCerrarDetalleOrdenCompra2($datos);
-		
-		echo $respuestaCerrado;
+	public function ajaxCambiarEstadoItem(){
+		if (!usuarioPuedeModulo("materia_prima", "orden_compra", "estado_items")) {
+			echo "sin_permiso";
+			return;
+		}
+
+		$accion = $this->accion;
+		$nro = trim((string) $this->nro);
+		$item = (int) $this->item;
+
+		if (!in_array($accion, array("abrir", "cerrar"), true) || $nro === "" || $item < 1) {
+			echo "error";
+			return;
+		}
+
+		date_default_timezone_set('America/Lima');
+		$fecha = new DateTime();
+		$datos = array("Nro" => $nro,
+					   "Item" => $item,
+					   "accion" => $accion,
+					   "Usuario" => $_SESSION["nombre"],
+					   "Pc" => gethostbyaddr($_SERVER['REMOTE_ADDR']),
+					   "Fecha" => $fecha->format("Y-m-d H:i:s"));
+
+		echo ModeloOrdenCompra::mdlCambiarEstadoItemOrdenCompra($datos);
 	}
 
 }
@@ -116,14 +132,15 @@ if(isset($_POST["idOrdenCompra"])){
 }
 
 /*=============================================
-CERRAR DETALLE ORDEN COMPRA
+ABRIR / CERRAR ITEM DE ORDEN COMPRA
 =============================================*/	
 
-if(isset($_POST["detalleCerrarCod"])){
+if(isset($_POST["estadoItemAccion"])){
 
-	$cerrarDetalleOrdenCompra = new AjaxOrdenCompra();
-	$cerrarDetalleOrdenCompra -> detalleCerrarCod = $_POST["detalleCerrarCod"];
-	$cerrarDetalleOrdenCompra -> detalleCerrarNro = $_POST["detalleCerrarNro"];
-	$cerrarDetalleOrdenCompra -> ajaxCerrarDetalleOrdenCompra2();
+	$estadoItem = new AjaxOrdenCompra();
+	$estadoItem -> accion = $_POST["estadoItemAccion"];
+	$estadoItem -> nro = $_POST["estadoItemNro"];
+	$estadoItem -> item = $_POST["estadoItemItem"];
+	$estadoItem -> ajaxCambiarEstadoItem();
 
 }

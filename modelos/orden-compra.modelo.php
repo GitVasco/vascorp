@@ -112,6 +112,7 @@ class ModeloOrdenCompra
 				odet.ImpPro AS total,
 				tbcol.des_larga AS color,
 				odet.Nro,
+				odet.Item AS item,
 				p.codfab,
 				p.despro,
 				CASE
@@ -1032,6 +1033,88 @@ class ModeloOrdenCompra
 		$stmt->close();
 
 		$stmt = null;
+	}
+
+	/*=============================================
+	ABRIR / CERRAR ITEM Y RECALCULAR CABECERA
+	=============================================*/
+
+	static public function mdlCambiarEstadoItemOrdenCompra($datos)
+	{
+		$link = Conexion::conectar();
+		$modoErrorPrevio = $link->getAttribute(PDO::ATTR_ERRMODE);
+		$link->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
+		try {
+			$link->beginTransaction();
+
+			$stmt = $link->prepare("SELECT d.estac, c.EstOco 
+				FROM ocomdet d 
+				INNER JOIN ocompra c ON c.Nro = d.Nro 
+				WHERE d.Nro = :Nro AND d.Item = :Item 
+				FOR UPDATE");
+			$stmt->bindParam(":Nro", $datos["Nro"], PDO::PARAM_STR);
+			$stmt->bindParam(":Item", $datos["Item"], PDO::PARAM_INT);
+			$stmt->execute();
+			$fila = $stmt->fetch(PDO::FETCH_ASSOC);
+
+			if (!$fila || $fila["EstOco"] !== "03") {
+				throw new RuntimeException("no_encontrado");
+			}
+
+			if ($datos["accion"] === "abrir") {
+				$sqlItem = "UPDATE ocomdet 
+					SET estac = CASE WHEN CantNI < CanPro THEN 'PAR' ELSE 'ABI' END, 
+						ceroc = '' 
+					WHERE Nro = :Nro AND Item = :Item";
+			} else {
+				$sqlItem = "UPDATE ocomdet 
+					SET estac = 'CER', ceroc = 'SI' 
+					WHERE Nro = :Nro AND Item = :Item";
+			}
+
+			$stmt = $link->prepare($sqlItem);
+			$stmt->bindParam(":Nro", $datos["Nro"], PDO::PARAM_STR);
+			$stmt->bindParam(":Item", $datos["Item"], PDO::PARAM_INT);
+			$stmt->execute();
+
+			$stmt = $link->prepare("SELECT 
+					COUNT(*) AS total, 
+					SUM(estac = 'CER') AS cerrados, 
+					SUM(estac = 'ABI') AS abiertos 
+				FROM ocomdet 
+				WHERE Nro = :Nro");
+			$stmt->bindParam(":Nro", $datos["Nro"], PDO::PARAM_STR);
+			$stmt->execute();
+			$conteo = $stmt->fetch(PDO::FETCH_ASSOC);
+
+			if ((int) $conteo["cerrados"] === (int) $conteo["total"]) {
+				$stmt = $link->prepare("UPDATE ocompra 
+					SET estac = 'CER', ceroc = 'SI', UsuCer = :UsuCer, FecCer = :FecCer, PcCer = :PcCer 
+					WHERE Nro = :Nro");
+				$stmt->bindParam(":UsuCer", $datos["Usuario"], PDO::PARAM_STR);
+				$stmt->bindParam(":FecCer", $datos["Fecha"], PDO::PARAM_STR);
+				$stmt->bindParam(":PcCer", $datos["Pc"], PDO::PARAM_STR);
+			} else {
+				$estadoCab = ((int) $conteo["abiertos"] === (int) $conteo["total"]) ? "ABI" : "PAR";
+				$stmt = $link->prepare("UPDATE ocompra SET estac = :estac, ceroc = '' WHERE Nro = :Nro");
+				$stmt->bindParam(":estac", $estadoCab, PDO::PARAM_STR);
+			}
+			$stmt->bindParam(":Nro", $datos["Nro"], PDO::PARAM_STR);
+			$stmt->execute();
+
+			$link->commit();
+			$resultado = "ok";
+		} catch (Exception $e) {
+			if ($link->inTransaction()) {
+				$link->rollBack();
+			}
+			$resultado = ($e->getMessage() === "no_encontrado") ? "no_encontrado" : "error";
+		}
+
+		$link->setAttribute(PDO::ATTR_ERRMODE, $modoErrorPrevio);
+
+		return $resultado;
 	}
 
 	/*=============================================

@@ -1051,15 +1051,31 @@ $(".tablaOrdenesCompras").on("click", ".btnVisualizarOrdenCompra", function () {
     });
 });
 
-$(".tablaDetalleOrdenCompra").on(
-    "click",
-    ".btnCerrarDetalleCompra",
-    function () {
-        codpro = $(this).attr("codpro");
-        nro = $(this).attr("nro");
+$(".tablaDetalleOrdenCompra").on("click", ".btnEstadoItemOC", function () {
+    var accion = $(this).attr("accion");
+    var nro = $(this).attr("nro");
+    var item = $(this).attr("item");
+    var codpro = $(this).attr("codpro");
+    var verbo = accion === "abrir" ? "abrir" : "cerrar";
+
+    swal({
+        title: "¿" + verbo.charAt(0).toUpperCase() + verbo.slice(1) + " el ítem " + item + " (" + codpro + ")?",
+        text: "El estado de la orden de compra " + nro + " se recalculará.",
+        type: "warning",
+        showCancelButton: true,
+        confirmButtonColor: "#3085d6",
+        cancelButtonColor: "#d33",
+        cancelButtonText: "Cancelar",
+        confirmButtonText: "Sí, " + verbo,
+    }).then(function (result) {
+        if (!result.value) {
+            return;
+        }
+
         var datos = new FormData();
-        datos.append("detalleCerrarCod", codpro);
-        datos.append("detalleCerrarNro", nro);
+        datos.append("estadoItemAccion", accion);
+        datos.append("estadoItemNro", nro);
+        datos.append("estadoItemItem", item);
 
         $.ajax({
             url: "ajax/orden-compra.ajax.php",
@@ -1068,21 +1084,44 @@ $(".tablaDetalleOrdenCompra").on(
             cache: false,
             contentType: false,
             processData: false,
-            success: function (respuestaCerrado) {
-                // console.log(respuestaCerrado);
-                if (respuestaCerrado == "ok") {
-                    $(".tablaDetalleOrdenCompra")
-                        .DataTable()
-                        .ajax.reload(null, false);
-                    Command: toastr["success"](
-                        "El item fue cerrado correctamente!"
+            success: function (respuesta) {
+                respuesta = $.trim(respuesta);
+
+                if (respuesta === "ok") {
+                    $(".tablaDetalleOrdenCompra").DataTable().ajax.reload(null, false);
+                    $(".tablaOrdenesCompras").DataTable().ajax.reload(null, false);
+                    actualizarEstadoCabeceraOC(nro);
+                    toastr["success"](
+                        accion === "abrir"
+                            ? "El ítem fue abierto correctamente."
+                            : "El ítem fue cerrado correctamente."
                     );
+                } else if (respuesta === "sin_permiso") {
+                    toastr["error"]("No tienes permiso para abrir o cerrar ítems.");
+                } else if (respuesta === "no_encontrado") {
+                    toastr["error"]("El ítem no existe o la orden está anulada.");
                 } else {
-                    Command: toastr["error"](
-                        "Ocurrio un problema al cerrar el item!"
-                    );
+                    toastr["error"]("Ocurrió un problema al cambiar el estado del ítem.");
                 }
             },
         });
-    }
-);
+    });
+});
+
+function actualizarEstadoCabeceraOC(nro) {
+    var datos = new FormData();
+    datos.append("idOrdenCompra", nro);
+
+    $.ajax({
+        url: "ajax/orden-compra.ajax.php",
+        method: "POST",
+        data: datos,
+        cache: false,
+        contentType: false,
+        processData: false,
+        dataType: "json",
+        success: function (respuesta) {
+            $("#estado").val(respuesta["Estac"]);
+        },
+    });
+}

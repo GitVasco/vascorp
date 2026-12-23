@@ -1,5 +1,10 @@
 <?php
 
+if (!isset($_SESSION)) {
+    session_start();
+}
+
+require_once "../../controladores/permisos-modulos.config.php";
 require_once "../../controladores/orden-compra.controlador.php";
 require_once "../../modelos/orden-compra.modelo.php";
 
@@ -16,6 +21,7 @@ class TablaMpOcDetalle
         $valor = $_GET["idOrdenCompra"];
 
         $materiaprima = ControladorOrdenCompra::ctrMostrarDetallesOrdenCompra($item, $valor);
+        $puedeCambiarEstado = usuarioPuedeModulo("materia_prima", "orden_compra", "estado_items");
 
         if (count($materiaprima) > 0) {
 
@@ -30,15 +36,21 @@ class TablaMpOcDetalle
                 /*=============================================
             TRAEMOS LAS ACCIONES
             =============================================*/
+                $atributosItem = "nro='" . $materiaprima[$i]["Nro"] . "' item='" . $materiaprima[$i]["item"] . "' codpro='" . $materiaprima[$i]["id"] . "'";
+
                 if ($materiaprima[$i]["estado"] == "CERRADA") {
-                    $botones = "<div class='btn-group'><button class='btn  btn-xs   ' codpro='" . $materiaprima[$i]["id"] . "'   title='Cerrar Detalle' disabled><i class='fa fa-times-circle'></i> Cerrar</button></div>";
                     $estado = "<span class ='label label-danger'>" . $materiaprima[$i]["estado"] . "</span>";
-                } elseif ($materiaprima[$i]["estado"] == "CERRADA") {
+                    $botones = "<button class='btn btn-xs btn-success btnEstadoItemOC' accion='abrir' " . $atributosItem . " title='Abrir ítem'><i class='fa fa-unlock'></i> Abrir</button>";
+                } elseif ($materiaprima[$i]["estado"] == "PARCIAL") {
                     $estado = "<span class ='label label-warning'>" . $materiaprima[$i]["estado"] . "</span>";
-                    $botones = "<div class='btn-group'><button class='btn  btn-xs  btnCerrarDetalleCompra ' codpro='" . $materiaprima[$i]["id"] . "' nro = '" . $materiaprima[$i]["Nro"] . "' title='Cerrar Detalle' ><i class='fa fa-times-circle'></i> Cerrar</button></div>";
+                    $botones = "<button class='btn btn-xs btn-danger btnEstadoItemOC' accion='cerrar' " . $atributosItem . " title='Cerrar ítem'><i class='fa fa-lock'></i> Cerrar</button>";
                 } else {
                     $estado = "<span class ='label label-success'>" . $materiaprima[$i]["estado"] . "</span>";
-                    $botones = "<div class='btn-group'><button class='btn  btn-xs  btnCerrarDetalleCompra ' codpro='" . $materiaprima[$i]["id"] . "' nro = '" . $materiaprima[$i]["Nro"] . "' title='Cerrar Detalle' ><i class='fa fa-times-circle'></i> Cerrar</button></div>";
+                    $botones = "<button class='btn btn-xs btn-danger btnEstadoItemOC' accion='cerrar' " . $atributosItem . " title='Cerrar ítem'><i class='fa fa-lock'></i> Cerrar</button>";
+                }
+
+                if (!$puedeCambiarEstado) {
+                    $botones = "";
                 }
 
                 $cantidad = "<div style='text-align:right !important'>" . number_format($materiaprima[$i]["cantidad"], 4) . "</div>";

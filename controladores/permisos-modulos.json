@@ -113,6 +113,11 @@
       "resolver": [6]
     }
   },
+  "materia_prima": {
+    "orden_compra": {
+      "estado_items": [6]
+    }
+  },
   "ti": {
     "helpdesk": {
       "ver": ["*"],

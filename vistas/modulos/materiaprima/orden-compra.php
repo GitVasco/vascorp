@@ -79,6 +79,33 @@
 
             <div class="box-body">
 
+                <style>
+                    .tablaOrdenesCompras td {
+                        white-space: nowrap;
+                        vertical-align: middle !important;
+                    }
+
+                    .tablaOrdenesCompras .oc-proveedor {
+                        display: inline-block;
+                        max-width: 320px;
+                        overflow: hidden;
+                        text-overflow: ellipsis;
+                        white-space: nowrap;
+                        vertical-align: middle;
+                    }
+
+                    .tablaOrdenesCompras .oc-acciones {
+                        display: inline-flex;
+                        gap: 3px;
+                    }
+
+                    .tablaOrdenesCompras .oc-acciones .btn {
+                        float: none;
+                        border-radius: 3px !important;
+                        margin: 0;
+                    }
+                </style>
+
                 <input type="hidden" value="<?= $_SESSION["perfil"]; ?>" id="perfilOculto">
                 <input type="hidden" value="<?= $_GET["ruta"]; ?>" id="rutaAcceso">
                 <table class="table table-bordered table-striped dt-responsive tablaOrdenesCompras" width="100%">
@@ -95,7 +122,7 @@
                             <th>Responsable</th>
                             <th>Estado</th>
                             <th>Cerrar</th>
-                            <th style="width:170px">Acciones</th>
+                            <th style="width:110px">Acciones</th>
 
                         </tr>
 
