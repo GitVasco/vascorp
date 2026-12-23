@@ -1345,7 +1345,7 @@ CUERPO DOCUMENTO
         window.URL_BASE_IMPRESION_PROFORMA = "<?php echo obtenerUrlBaseImpresionProforma(); ?>";
         window.URL_BASE_IMPRESION_BOLFACT = "<?php echo obtenerUrlBaseImpresionBolfact(); ?>";
     </script>
-    <script src="vistas/js/facturacion.js?v=21"></script>
+    <script src="vistas/js/facturacion.js?v=22"></script>
     <script src="vistas/js/abonos.js"></script>
     <script src="vistas/js/cierres.js"></script>
     <script src="vistas/js/procedimientos.js"></script>

@@ -1958,6 +1958,87 @@ class ModeloFacturacion
   /*
 	* Método para mostrar produccion de trusas
 	*/
+  static public function mdlNotasCDPorAnio($anio)
+  {
+    $sql = "SELECT 
+              v.tipo,
+              v.tipo_documento,
+              v.cuenta,
+              v.documento,
+              v.total,
+              v.cliente,
+              v.facturacion,
+              c.nombre,
+              v.usuario,
+              u.nombre AS nombres,
+              v.estado,
+              v.fecha,
+              CASE
+                WHEN v.tipo = 'E05' 
+                THEN 'NC' 
+                ELSE 'ND' 
+              END AS nombre_tipo 
+            FROM
+              ventajf v 
+              LEFT JOIN clientesjf c 
+                ON v.cliente = c.codigo 
+              LEFT JOIN usuariosjf u 
+                ON v.usuario = u.id 
+            WHERE v.tipo IN ('E05', 'S05') 
+              AND v.fecha >= :desde
+              AND v.fecha < :hasta
+            ORDER BY v.fecha DESC,
+              v.tipo";
+
+    $desde = sprintf("%04d-01-01", $anio);
+    $hasta = sprintf("%04d-01-01", $anio + 1);
+
+    $conexion = Conexion::conectar();
+    $stmt = $conexion->prepare($sql);
+    $stmt->bindParam(":desde", $desde, PDO::PARAM_STR);
+    $stmt->bindParam(":hasta", $hasta, PDO::PARAM_STR);
+    $stmt->execute();
+    $notas = $stmt->fetchAll();
+
+    if (count($notas) === 0) {
+      return $notas;
+    }
+
+    // notascd_jf no tiene índice por (tipo, documento): un JOIN directo tarda decenas de segundos.
+    $origenes = array();
+    $stmtOrigen = $conexion->query("SELECT tipo, documento, doc_origen, DATE(fecha_origen) AS fec_origen
+                                    FROM notascd_jf
+                                    WHERE tipo IN ('E05', 'S05')");
+    while ($fila = $stmtOrigen->fetch(PDO::FETCH_ASSOC)) {
+      $clave = $fila["tipo"] . "|" . $fila["documento"];
+      if (!isset($origenes[$clave])) {
+        $origenes[$clave] = $fila;
+      }
+    }
+
+    foreach ($notas as &$nota) {
+      $clave = $nota["tipo"] . "|" . $nota["documento"];
+      $nota["doc_origen"] = isset($origenes[$clave]) ? $origenes[$clave]["doc_origen"] : null;
+      $nota["fec_origen"] = isset($origenes[$clave]) ? $origenes[$clave]["fec_origen"] : null;
+    }
+    unset($nota);
+
+    return $notas;
+  }
+
+  static public function mdlAniosNotasCD()
+  {
+    $sql = "SELECT DISTINCT YEAR(fecha) AS anio
+            FROM ventajf
+            WHERE tipo IN ('E05', 'S05') AND fecha IS NOT NULL
+            ORDER BY anio DESC";
+
+    $stmt = Conexion::conectar()->prepare($sql);
+    $stmt->execute();
+
+    return $stmt->fetchAll(PDO::FETCH_COLUMN);
+  }
+
   static public function mdlRangoFechasNotasCD($fechaInicial, $fechaFinal)
   {
 

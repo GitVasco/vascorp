@@ -1924,21 +1924,6 @@ $(".btnGuardarNotaCredito").click(function () {
     $(".btnImprimirNotaCredito").attr("documento", documento);
 });
 
-if (localStorage.getItem("capturarRango23") != null) {
-    $("#daterange-btnNotasCD span").html(
-        localStorage.getItem("capturarRango23")
-    );
-    cargarTablaNotaCD(
-        localStorage.getItem("fechaInicial"),
-        localStorage.getItem("fechaFinal")
-    );
-} else {
-    $("#daterange-btnNotasCD span").html(
-        '<i class="fa fa-calendar"></i> Rango de Fecha '
-    );
-    cargarTablaNotaCD(null, null);
-}
-
 /*
  * Filtro NC / ND
  */
@@ -1948,22 +1933,80 @@ if (filtroTipoNotaCD) {
     $('#filtroTipoNotaCD .btnFiltroNotaCD[data-tipo="' + filtroTipoNotaCD + '"]').addClass("active");
 }
 
+function aniosDisponiblesNotasCD() {
+    return $("#filtroAnioNotasCD .opcAnioNotasCD")
+        .map(function () {
+            return String($(this).attr("data-anio"));
+        })
+        .get();
+}
+
+function anioActualNotasCD() {
+    return String($("#filtroAnioNotasCD").attr("data-anio") || "");
+}
+
+function seleccionarAnioNotasCD(anio, recargar) {
+    var anios = aniosDisponiblesNotasCD();
+    anio = String(anio);
+    if (anios.indexOf(anio) === -1) {
+        return;
+    }
+    var idx = anios.indexOf(anio);
+    $("#filtroAnioNotasCD").attr("data-anio", anio);
+    $("#filtroAnioNotasCD .lblAnioNotasCD").text(anio);
+    $("#filtroAnioNotasCD .opcAnioNotasCD").parent().removeClass("active");
+    $('#filtroAnioNotasCD .opcAnioNotasCD[data-anio="' + anio + '"]').parent().addClass("active");
+    // Años en orden descendente: "anterior" avanza en el índice.
+    $("#filtroAnioNotasCD .btnAnioNotasCDPrev").prop("disabled", idx >= anios.length - 1);
+    $("#filtroAnioNotasCD .btnAnioNotasCDNext").prop("disabled", idx <= 0);
+    localStorage.setItem("anioNotasCD", anio);
+
+    if (recargar) {
+        $(".tablaNotaCredito").DataTable().destroy();
+        cargarTablaNotaCD(anio);
+    }
+}
+
+if ($("#filtroAnioNotasCD").length) {
+    var anioGuardadoNotasCD = localStorage.getItem("anioNotasCD");
+    var anioInicialNotasCD =
+        anioGuardadoNotasCD && aniosDisponiblesNotasCD().indexOf(anioGuardadoNotasCD) !== -1
+            ? anioGuardadoNotasCD
+            : anioActualNotasCD();
+    seleccionarAnioNotasCD(anioInicialNotasCD, false);
+    cargarTablaNotaCD(anioActualNotasCD());
+}
+
+$(document).on("click", "#filtroAnioNotasCD .opcAnioNotasCD", function (e) {
+    e.preventDefault();
+    var anio = String($(this).attr("data-anio"));
+    if (anio !== anioActualNotasCD()) {
+        seleccionarAnioNotasCD(anio, true);
+    }
+});
+
+$(document).on("click", "#filtroAnioNotasCD .btnAnioNotasCDPrev, #filtroAnioNotasCD .btnAnioNotasCDNext", function () {
+    var anios = aniosDisponiblesNotasCD();
+    var idx = anios.indexOf(anioActualNotasCD());
+    var nuevo = $(this).hasClass("btnAnioNotasCDPrev") ? idx + 1 : idx - 1;
+    if (nuevo >= 0 && nuevo < anios.length) {
+        seleccionarAnioNotasCD(anios[nuevo], true);
+    }
+});
+
 $(document).on("click", ".btnFiltroNotaCD", function () {
     $("#filtroTipoNotaCD .btnFiltroNotaCD").removeClass("active");
     $(this).addClass("active");
     filtroTipoNotaCD = $(this).attr("data-tipo") || "";
     localStorage.setItem("filtroTipoNotaCD", filtroTipoNotaCD);
     $(".tablaNotaCredito").DataTable().destroy();
-    cargarTablaNotaCD(
-        localStorage.getItem("fechaInicial"),
-        localStorage.getItem("fechaFinal")
-    );
+    cargarTablaNotaCD(anioActualNotasCD());
 });
 
 /*
  * TABLA PARA PRODUCCION TRUSAS
  */
-function cargarTablaNotaCD(fechaInicial, fechaFinal) {
+function cargarTablaNotaCD(anio) {
     if (typeof filtroTipoNotaCD === "undefined") {
         filtroTipoNotaCD = localStorage.getItem("filtroTipoNotaCD") || "";
     }
@@ -1971,10 +2014,8 @@ function cargarTablaNotaCD(fechaInicial, fechaFinal) {
         ajax:
             "ajax/facturacion/tabla-notacreditocd.ajax.php?perfil=" +
             $("#perfilOculto").val() +
-            "&fechaInicial=" +
-            fechaInicial +
-            "&fechaFinal=" +
-            fechaFinal +
+            "&anio=" +
+            encodeURIComponent(anio || "") +
             "&tipoNota=" +
             encodeURIComponent(filtroTipoNotaCD),
         deferRender: true,
@@ -2014,112 +2055,6 @@ function cargarTablaNotaCD(fechaInicial, fechaFinal) {
         },
     });
 }
-
-/*=============================================
-RANGO DE FECHAS
-=============================================*/
-
-$("#daterange-btnNotasCD").daterangepicker(
-    {
-        cancelClass: "CancelarNotasCD",
-        locale: {
-            daysOfWeek: ["Dom", "Lun", "Mar", "Mie", "Jue", "Vie", "Sab"],
-            monthNames: [
-                "Enero",
-                "Febrero",
-                "Marzo",
-                "Abril",
-                "Mayo",
-                "Junio",
-                "Julio",
-                "Agosto",
-                "Septiembre",
-                "Octubre",
-                "Noviembre",
-                "Diciembre",
-            ],
-        },
-        ranges: {
-            Hoy: [moment(), moment()],
-            Ayer: [moment().subtract(1, "days"), moment().subtract(1, "days")],
-            "Últimos 7 días": [moment().subtract(6, "days"), moment()],
-            "Últimos 30 días": [moment().subtract(29, "days"), moment()],
-            "Este mes": [moment().startOf("month"), moment().endOf("month")],
-            "Último mes": [
-                moment().subtract(1, "month").startOf("month"),
-                moment().subtract(1, "month").endOf("month"),
-            ],
-        },
-
-        startDate: moment(),
-        endDate: moment(),
-    },
-    function (start, end) {
-        $("#daterange-btnNotasCD span").html(
-            start.format("MMMM D, YYYY") + " - " + end.format("MMMM D, YYYY")
-        );
-
-        var fechaInicial = start.format("YYYY-MM-DD");
-
-        var fechaFinal = end.format("YYYY-MM-DD");
-
-        var capturarRango23 = $("#daterange-btnNotasCD span").html();
-
-        localStorage.setItem("capturarRango23", capturarRango23);
-        localStorage.setItem("fechaInicial", fechaInicial);
-        localStorage.setItem("fechaFinal", fechaFinal);
-
-        // Recargamos la tabla con la información para ser mostrada en la tabla
-        $(".tablaNotaCredito").DataTable().destroy();
-        cargarTablaNotaCD(fechaInicial, fechaFinal);
-    }
-);
-
-/*=============================================
-  CANCELAR RANGO DE FECHAS
-  =============================================*/
-
-$(".daterangepicker.opensleft .range_inputs .CancelarNotasCD").on(
-    "click",
-    function () {
-        localStorage.removeItem("capturarRango23");
-        localStorage.removeItem("fechaInicial");
-        localStorage.removeItem("fechaFinal");
-        localStorage.clear();
-        window.location = "ver-nota-credito";
-    }
-);
-
-/*=============================================
-  CAPTURAR HOY
-  =============================================*/
-
-$(".daterangepicker.opensleft .ranges li").on("click", function () {
-    var textoHoy = $(this).attr("data-range-key");
-    var ruta = $("#rutaAcceso").val();
-
-    if (ruta == "ver-nota-credito") {
-        if (textoHoy == "Hoy") {
-            var d = new Date();
-
-            var dia = d.getDate();
-            var mes = d.getMonth() + 1;
-            var año = d.getFullYear();
-
-            dia = ("0" + dia).slice(-2);
-            mes = ("0" + mes).slice(-2);
-
-            var fechaInicial = año + "-" + mes + "-" + dia;
-            var fechaFinal = año + "-" + mes + "-" + dia;
-            localStorage.setItem("capturarRango23", "Hoy");
-            localStorage.setItem("fechaInicial", fechaInicial);
-            localStorage.setItem("fechaFinal", fechaFinal);
-            // Recargamos la tabla con la información para ser mostrada en la tabla
-            $(".tablaNotaCredito").DataTable().destroy();
-            cargarTablaNotaCD(fechaInicial, fechaFinal);
-        }
-    }
-});
 
 $(".tablaNotaCredito").on("click", ".btnEditarNotaCD", function () {
     var tipo = $(this).attr("tipo");

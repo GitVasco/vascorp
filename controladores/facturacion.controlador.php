@@ -287,6 +287,23 @@ class ControladorFacturacion
     /*
     * MOSTRAR RANGO DE FECHAS DE NOTAS DE VENTA CREDITO/DEBITO
     */
+    static public function ctrNotasCDPorAnio($anio)
+    {
+        return ModeloFacturacion::mdlNotasCDPorAnio((int) $anio);
+    }
+
+    static public function ctrAniosNotasCD()
+    {
+        $anios = array_map("intval", ModeloFacturacion::mdlAniosNotasCD());
+        $actual = (int) date("Y");
+        if (!in_array($actual, $anios, true)) {
+            array_unshift($anios, $actual);
+        }
+        rsort($anios);
+
+        return $anios;
+    }
+
     static public function ctrRangoFechasNotasCD($fechaInicial, $fechaFinal)
     {
         $respuesta = ModeloFacturacion::mdlRangoFechasNotasCD($fechaInicial, $fechaFinal);

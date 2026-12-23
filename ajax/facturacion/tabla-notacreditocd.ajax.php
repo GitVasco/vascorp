@@ -16,11 +16,14 @@ class TablaNotasCD
     public function mostrarTablaNotasCD()
     {
 
-        $fechaInicial = isset($_GET["fechaInicial"]) ? $_GET["fechaInicial"] : null;
-        $fechaFinal = isset($_GET["fechaFinal"]) ? $_GET["fechaFinal"] : null;
+        date_default_timezone_set('America/Lima');
+        $anio = isset($_GET["anio"]) ? (int) $_GET["anio"] : 0;
+        if ($anio < 2000 || $anio > 2100) {
+            $anio = (int) date("Y");
+        }
         $tipoNota = isset($_GET["tipoNota"]) ? $_GET["tipoNota"] : "";
 
-        $notas = ControladorFacturacion::ctrRangoFechasNotasCD($fechaInicial, $fechaFinal);
+        $notas = ControladorFacturacion::ctrNotasCDPorAnio($anio);
 
         if ($tipoNota === "E05" || $tipoNota === "S05") {
             $filtradas = array();

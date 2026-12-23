@@ -34,29 +34,24 @@
           <button type="button" class="btn btn-default btnFiltroNotaCD" data-tipo="S05">Nota débito</button>
         </div>
 
-        <button type="button" class="btn btn-default pull-right" id="daterange-btnNotasCD">
-          <span>
-            <i class="fa fa-calendar"></i>
-
-            <?php
-
-              if(isset($_GET["fechaInicial"])){
-
-                echo $_GET["fechaInicial"]." - ".$_GET["fechaFinal"];
-
-              }else{
-              
-                echo 'Rango de fecha';
-
-              }
-
-            ?>
-
-          </span>
-
-          <i class="fa fa-caret-down"></i>
-
-        </button>
+        <?php
+          date_default_timezone_set("America/Lima");
+          $aniosNotasCD = ControladorFacturacion::ctrAniosNotasCD();
+        ?>
+        <div class="btn-group pull-right" id="filtroAnioNotasCD" role="group" aria-label="Periodo anual" data-anio="<?= (int) $aniosNotasCD[0]; ?>">
+          <button type="button" class="btn btn-default btnAnioNotasCDPrev" title="Año anterior"><i class="fa fa-chevron-left"></i></button>
+          <div class="btn-group" role="group">
+            <button type="button" class="btn btn-default dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+              <i class="fa fa-calendar"></i> Periodo <strong class="lblAnioNotasCD"><?= (int) $aniosNotasCD[0]; ?></strong> <span class="caret"></span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-right">
+              <?php foreach ($aniosNotasCD as $anioNotaCD) { ?>
+                <li><a href="#" class="opcAnioNotasCD" data-anio="<?= (int) $anioNotaCD; ?>"><?= (int) $anioNotaCD; ?></a></li>
+              <?php } ?>
+            </ul>
+          </div>
+          <button type="button" class="btn btn-default btnAnioNotasCDNext" title="Año siguiente"><i class="fa fa-chevron-right"></i></button>
+        </div>
 
       </div>
         
