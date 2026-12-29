@@ -96,23 +96,20 @@ class ModeloModelos
 		return $stmt->errorInfo();
 	}
 
-	/** Modelos de la misma familia (linea = código base elástico). */
-	static public function mdlModelosPorLinea($linea)
+	/** Modelos de una marca con los colores de sus artículos (para armar familias de elásticos). */
+	static public function mdlModelosConColorPorMarca($idMarca)
 	{
-		$linea = trim((string) $linea);
-		if ($linea === "") {
-			return array();
-		}
 		$stmt = Conexion::conectar()->prepare(
-			"SELECT t.modelo, t.nombre, t.estado, t.linea, t.tipo,
-			        COALESCE(NULLIF(TRIM(t.cod_unidad), ''), 'C62') AS cod_unidad,
-			        m.marca
+			"SELECT t.modelo, t.nombre, t.estado, t.linea,
+			        GROUP_CONCAT(DISTINCT a.cod_color) AS cod_colores,
+			        MAX(a.color) AS color
 			 FROM modelojf t
-			 LEFT JOIN marcasjf m ON m.id = t.id_marca
-			 WHERE TRIM(t.linea) = :linea
+			 LEFT JOIN articulojf a ON a.modelo = t.modelo
+			 WHERE t.id_marca = :id_marca
+			 GROUP BY t.modelo, t.nombre, t.estado, t.linea
 			 ORDER BY t.modelo ASC"
 		);
-		$stmt->bindValue(":linea", $linea, PDO::PARAM_STR);
+		$stmt->bindValue(":id_marca", $idMarca, PDO::PARAM_INT);
 		$stmt->execute();
 		return $stmt->fetchAll(PDO::FETCH_ASSOC);
 	}

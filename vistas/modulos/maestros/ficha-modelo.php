@@ -105,50 +105,11 @@ $nombreBaseElastico = "";
 $hermanosElastico = array();
 $coloresFamilia = array();
 if ($esElastico) {
-    $lineaFamilia = trim(isset($modelo["linea"]) ? (string) $modelo["linea"] : "");
-    if ($lineaFamilia === "") {
-        $lineaFamilia = $modelo["modelo"];
-    }
-    $nombreBaseElastico = isset($modelo["nombre"]) ? (string) $modelo["nombre"] : "";
-    // Quitar sufijo de color del nombre actual para mostrar base editable
-    $hermanosElastico = ControladorModelos::ctrModelosPorLinea($lineaFamilia);
-    foreach ($hermanosElastico as $h) {
-        $suf = ($lineaFamilia !== "" && strpos($h["modelo"], $lineaFamilia) === 0)
-            ? substr($h["modelo"], strlen($lineaFamilia))
-            : "";
-        if ($suf === "") {
-            continue;
-        }
-        $nomColor = isset($h["nombre"]) ? trim((string) $h["nombre"]) : "";
-        $baseNom = trim($nombreBaseElastico);
-        if ($baseNom !== "" && $nomColor !== "" && stripos($nomColor, $baseNom) === 0) {
-            $resto = trim(substr($nomColor, strlen($baseNom)));
-            if ($resto !== "") {
-                $nomColor = $resto;
-            }
-        }
-        // Si el "nombre base" aún trae el color (primer hermano), intentar última palabra
-        if ($nomColor === trim(isset($h["nombre"]) ? $h["nombre"] : "") && strpos($nomColor, " ") !== false) {
-            $parts = preg_split('/\s+/', $nomColor);
-            $ultimo = end($parts);
-            if ($ultimo !== false && $ultimo !== "") {
-                $nomColor = $ultimo;
-            }
-        }
-        $coloresFamilia[] = array(
-            "cod_color" => $suf,
-            "color" => $nomColor !== "" ? $nomColor : $suf,
-            "modelo" => $h["modelo"],
-            "nombre" => isset($h["nombre"]) ? $h["nombre"] : "",
-        );
-    }
-    // Nombre base: si solo hay uno y el nombre incluye color, dejar editable el valor actual
-    if (count($coloresFamilia) && $nombreBaseElastico !== "") {
-        $primerColor = $coloresFamilia[0]["color"];
-        if ($primerColor !== "" && preg_match('/\s+' . preg_quote($primerColor, "/") . '$/iu', $nombreBaseElastico)) {
-            $nombreBaseElastico = trim(preg_replace('/\s+' . preg_quote($primerColor, "/") . '$/iu', "", $nombreBaseElastico));
-        }
-    }
+    $familia = ControladorModelos::ctrFamiliaElastico($modelo);
+    $lineaFamilia = $familia["base"];
+    $nombreBaseElastico = $familia["nombre_base"];
+    $hermanosElastico = $familia["modelos"];
+    $coloresFamilia = $familia["colores"];
 }
 
 // POST de ficha se procesa en plantilla.php (antes del HTML) → PRG

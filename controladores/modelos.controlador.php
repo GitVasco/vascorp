@@ -638,9 +638,91 @@ class ControladorModelos
 		return false;
 	}
 
-	static public function ctrModelosPorLinea($linea)
+	/**
+	 * Código base de un elástico (ELA0503 con color 03 → ELA05).
+	 * La linea solo vale si es prefijo del código: los antiguos tienen "PENDIENTE".
+	 */
+	static public function ctrBaseElastico($modelo, $linea, $codColores)
 	{
-		return ModeloModelos::mdlModelosPorLinea($linea);
+		$modelo = self::ctrMayus($modelo);
+		$linea = self::ctrMayus($linea);
+		if ($linea !== "" && $linea !== $modelo && strpos($modelo, $linea) === 0) {
+			return $linea;
+		}
+		$codigos = array_values(array_filter(array_map("trim", explode(",", (string) $codColores)), "strlen"));
+		foreach ($codigos as $cod) {
+			$largo = strlen($cod);
+			if (strlen($modelo) > $largo && substr($modelo, -$largo) === $cod) {
+				return substr($modelo, 0, -$largo);
+			}
+		}
+		// Artículo con otro color que el del código (ej. ELA1335 con color 36)
+		if (count($codigos) <= 1 && preg_match('/^(.+)[0-9]{2}$/', $modelo, $m)) {
+			return $m[1];
+		}
+		return $modelo;
+	}
+
+	/**
+	 * Familia de un elástico: modelos de su marca con el mismo código base.
+	 * @return array{base:string,nombre_base:string,modelos:array,colores:array}
+	 */
+	static public function ctrFamiliaElastico($modelo)
+	{
+		$codigo = self::ctrMayus($modelo["modelo"]);
+		$porBase = array();
+		$base = $codigo;
+		foreach (ModeloModelos::mdlModelosConColorPorMarca($modelo["id_marca"]) as $f) {
+			$b = self::ctrBaseElastico($f["modelo"], $f["linea"], $f["cod_colores"]);
+			$porBase["b" . $b][] = $f;
+			if (self::ctrMayus($f["modelo"]) === $codigo) {
+				$base = $b;
+			}
+		}
+		$modelos = isset($porBase["b" . $base]) ? $porBase["b" . $base] : array();
+
+		$colores = array();
+		$votos = array();
+		foreach ($modelos as $f) {
+			$nombre = trim((string) $f["nombre"]);
+			$color = trim((string) $f["color"]);
+			// Nombre sin su color: gana el más repetido en la familia
+			if ($color !== "" && preg_match('/^(.+?)[\s\-]+' . preg_quote($color, "/") . '$/i', $nombre, $m)) {
+				$votos[$m[1]] = isset($votos[$m[1]]) ? $votos[$m[1]] + 1 : 1;
+			}
+			$codColor = (string) substr($f["modelo"], strlen($base));
+			if ($codColor !== "") {
+				$colores[] = array(
+					"cod_color" => $codColor,
+					"color" => $color !== "" ? $color : $codColor,
+					"modelo" => $f["modelo"],
+					"nombre" => $nombre,
+				);
+			}
+		}
+		$nombreBase = trim((string) $modelo["nombre"]);
+		if (count($votos)) {
+			arsort($votos);
+			reset($votos);
+			$nombreBase = (string) key($votos);
+		}
+
+		// Color mostrado = lo que sigue al nombre base (puede diferir del catálogo)
+		foreach ($colores as $i => $c) {
+			if ($nombreBase !== "" && stripos($c["nombre"], $nombreBase) === 0) {
+				$resto = trim(substr($c["nombre"], strlen($nombreBase)), " -");
+				if ($resto !== "") {
+					$colores[$i]["color"] = $resto;
+				}
+			}
+		}
+
+		return array(
+			"base" => $base,
+			"nombre_base" => $nombreBase,
+			"modelos" => $modelos,
+			"colores" => $colores,
+		);
 	}
 
 	/**
