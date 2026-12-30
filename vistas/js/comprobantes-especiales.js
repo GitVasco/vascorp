@@ -166,6 +166,7 @@
     function pintarAyuda() {
         var a = perfilActual().ayuda;
         $("#ceAyuda").toggle(!!a);
+        pintarRiesgos(a ? a.riesgos : null);
         if (!a) return;
         $("#ceAyudaTitulo").html("<i class='fa fa-lightbulb-o'></i> " + esc(a.titulo || "Guía rápida"));
         var $p = $("#ceAyudaPasos").empty();
@@ -174,6 +175,24 @@
         var $c = $("#ceAyudaCodigos").empty();
         $.each(a.codigos || [], function (i, c) { $c.append($("<tr>").append($("<td>").text(c[0]), $("<td class='text-center'>").html("<b>" + esc(c[1]) + "</b>"))); });
         $("#ceAyudaNota").text(a.nota || "");
+    }
+
+    // Cuadro bajo la guía: explicación y riesgo de cada afectación
+    function pintarRiesgos(r) {
+        $("#ceRiesgos").toggle(!!r);
+        if (!r) return;
+        $("#ceRiesgosTitulo").html("<i class='fa fa-balance-scale'></i> " + esc(r.titulo));
+        $("#ceRiesgosGrupos").html($.map(r.grupos || [], function (g) {
+            return "<div style='margin-bottom:12px'>" +
+                "<p style='margin:0 0 4px'><b>" + esc(g.nombre) + "</b> <span class='label label-" + esc(g.clase) + "'>" + esc(g.nivel) + "</span></p>" +
+                "<p style='margin:0 0 4px'>" + esc(g.explicacion) + "</p>" +
+                "<p style='margin:0 0 6px'><b>Riesgo:</b> " + esc(g.riesgo) + "</p>" +
+                "<table class='table table-condensed table-bordered' style='margin:0'><tbody>" +
+                $.map(g.codigos || [], function (c) {
+                    return "<tr><td class='text-center'><b>" + esc(c[0]) + "</b></td><td>" + esc(c[1]) + "<br><span class='text-muted'>" + esc(c[2]) + "</span></td></tr>";
+                }).join("") + "</tbody></table></div>";
+        }).join(""));
+        $("#ceRiesgosNota").html("<b>Importante:</b> " + esc(r.nota));
     }
 
     function filaItem() {

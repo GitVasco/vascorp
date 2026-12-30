@@ -38,18 +38,16 @@ class ControladorComprobantesEspeciales
                         "El importe total sale en S/ 0.00; el valor del regalo va como operación gratuita.",
                         "Valor referencial: por unidad y sin IGV (costo de compra u otro que defina Contabilidad).",
                         "Con IGV (11–16): el IGV 18 % se muestra solo como informativo; lo asume Vasco.",
+                        self::permiteInafecto()
+                            ? "Sin IGV (32 y 34): el IGV sale en 0.00. Usarlo solo por indicación de Contabilidad; ver el cuadro de riesgos."
+                            : "Sin IGV (inafecto): desactivado.",
                         "Motivo: texto claro, ej. ENTREGA A TRABAJADORES.",
                         "Fecha de emisión: hasta 7 días atrás.",
                     ),
                     "codigos_titulo" => "Qué afectación elegir",
-                    "codigos" => array(
-                        array("Premio de sorteo o concurso", "11"),
-                        array("Donación a una entidad", "12"),
-                        array("Obsequio a clientes / proveedores", "13"),
-                        array("Con logo o fin publicitario", "14"),
-                        array("Canasta o regalo a trabajadores", "16"),
-                    ),
-                    "nota" => "«Sin IGV» (inafecto) está desactivado hasta que Contabilidad lo confirme. Si es una prueba: enviar, revisar en eFact, dar de baja en su portal y pulsar «Marcar baja» en el listado.",
+                    "codigos" => self::codigosAyudaGratuita(),
+                    "nota" => "Si es una prueba: enviar, revisar en eFact, dar de baja en su portal y pulsar «Dar de baja» en el listado.",
+                    "riesgos" => self::riesgosGratuita(),
                 ),
                 "sugerido" => array(
                     "TRABAJADOR" => array("afe" => "16", "motivo" => "ENTREGA A TRABAJADORES"),
@@ -133,10 +131,72 @@ class ControladorComprobantesEspeciales
         return $a;
     }
 
-    /** Inafecto (sin IGV) desactivado hasta que Contabilidad confirme el sustento. */
+    /**
+     * Inafecto (sin IGV): habilitado a pedido de Contabilidad (30-dic-2026). La sugerencia por defecto sigue siendo con IGV.
+     * Para desactivarlo: define("GRATUITAS_PERMITE_INAFECTO", false) en config.php.
+     */
     public static function permiteInafecto()
     {
-        return defined("GRATUITAS_PERMITE_INAFECTO") && GRATUITAS_PERMITE_INAFECTO === true;
+        return !defined("GRATUITAS_PERMITE_INAFECTO") || GRATUITAS_PERMITE_INAFECTO === true;
+    }
+
+    /** Tabla «Qué afectación elegir» de la guía rápida. */
+    private static function codigosAyudaGratuita()
+    {
+        $c = array(
+            array("Premio de sorteo o concurso", "11"),
+            array("Donación a una entidad", "12"),
+            array("Obsequio a clientes / proveedores", "13"),
+            array("Con logo o fin publicitario", "14"),
+            array("Canasta o regalo a trabajadores", "16"),
+        );
+        if (self::permiteInafecto()) {
+            $c[] = array("Sin IGV: obsequio en general (con sustento)", "32");
+            $c[] = array("Sin IGV: pactado en convenio colectivo (con sustento)", "34");
+        }
+        return $c;
+    }
+
+    /**
+     * Cuadro «Con IGV o sin IGV: qué implica» del formulario.
+     * Sustento: docs/efact/GRATUITAS-codigos-afectacion-sustento-detalle.md.
+     */
+    private static function riesgosGratuita()
+    {
+        $grupos = array(
+            array(
+                "nombre" => "Con IGV (11 a 16)",
+                "nivel" => "Riesgo bajo",
+                "clase" => "success",
+                "explicacion" => "Para SUNAT, regalar un bien es un «retiro» y se trata como venta gravada aunque no se cobre. El receptor no paga nada: el IGV 18 % lo asume Vasco.",
+                "riesgo" => "Si la entrega no estaba gravada, Vasco paga un IGV que no correspondía.",
+                "codigos" => array(
+                    array("11", "Premios de sorteos o concursos.", "Usarlo en un regalo común describe mal la operación."),
+                    array("12", "Donaciones reales a una entidad.", "No es para regalos a clientes; una donación puede requerir documentos propios."),
+                    array("13", "Obsequio general a clientes o proveedores.", "El de menor riesgo para un regalo a terceros."),
+                    array("14", "Productos con logo o fin publicitario.", "Conviene poder demostrar el fin publicitario."),
+                    array("16", "Canastas y regalos a trabajadores.", "El de menor riesgo para trabajadores. No es para uniformes ni EPP indispensables."),
+                ),
+            ),
+        );
+        if (self::permiteInafecto()) {
+            $grupos[] = array(
+                "nombre" => "Sin IGV (32 y 34)",
+                "nivel" => "Riesgo alto",
+                "clase" => "danger",
+                "explicacion" => "Declara que la entrega está fuera del IGV (inafecta). El IGV sale en 0.00 y no se genera asiento de IGV en SISCONT. Es una excepción que necesita sustento legal.",
+                "riesgo" => "Si SUNAT considera que sí era un retiro gravado, el IGV quedó sin declarar: puede cobrarlo con intereses y multa.",
+                "codigos" => array(
+                    array("32", "Retiro inafecto en general.", "Una canasta u obsequio de libre disposición normalmente es gravado (13 o 16)."),
+                    array("34", "Entregas pactadas en convenio colectivo.", "El convenio solo no basta: si no es condición de trabajo indispensable, SUNAT lo considera gravado (Informe 096-2013)."),
+                ),
+            );
+        }
+        return array(
+            "titulo" => "Con IGV o sin IGV: qué implica",
+            "grupos" => $grupos,
+            "nota" => "eFact y SUNAT pueden aceptar el comprobante aunque el código no sea el correcto: que salga «aceptado» no confirma el criterio. Ante la duda, usar con IGV. Para emitir sin IGV, tener el sustento de Contabilidad por escrito.",
+        );
     }
 
     public static function unidades()

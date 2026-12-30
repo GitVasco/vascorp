@@ -71,6 +71,7 @@ $(function () {
     }
 
     function pintarAyuda() {
+        $("#ceRiesgos").hide();   // cuadro con/sin IGV: solo aplica a la gratuita
         $("#ceAyudaTitulo").html("<i class='fa fa-lightbulb-o'></i> Cómo emitir una exportación");
         $("#ceAyudaPasos").html($.map([
             "Elija el pedido: solo salen clientes del exterior (con país en Clientes) aprobados, APT o confirmados.",

@@ -54,7 +54,9 @@
                 </div>
                 <p class="text-muted" style="font-size:12px;margin:0">
                     11–16 = retiro gravado: el comprobante muestra el IGV 18 % solo como <b>informativo</b> y el importe total es 0.00.
-                    La afectación inafecta (sin IGV) está desactivada hasta que Contabilidad lo confirme.
+                    <?php if (ControladorComprobantesEspeciales::permiteInafecto()) { ?>
+                    <br>32 y 34 = <b>sin IGV</b> (inafecto): el IGV sale en 0.00. Usar solo por indicación de Contabilidad; ver el cuadro de riesgos.
+                    <?php } ?>
                 </p>
             </div>
         </div>
@@ -122,13 +124,21 @@
 
         <!-- AYUDA (según el tipo elegido) -->
         <div class="col-md-3">
-            <div class="box box-info" id="ceAyuda" style="position:sticky;top:10px">
+            <div class="box box-info" id="ceAyuda">
                 <div class="box-header with-border"><h3 class="box-title" id="ceAyudaTitulo"><i class="fa fa-lightbulb-o"></i> Guía rápida</h3></div>
                 <div class="box-body" style="font-size:12px">
                     <ol id="ceAyudaPasos" style="padding-left:16px;margin-bottom:10px"></ol>
                     <b id="ceAyudaCodTitulo"></b>
                     <table class="table table-condensed table-bordered" style="margin:6px 0 10px"><tbody id="ceAyudaCodigos"></tbody></table>
                     <p class="text-muted" id="ceAyudaNota" style="margin:0"></p>
+                </div>
+            </div>
+            <!-- RIESGOS de cada afectación (perfil del tipo: ayuda.riesgos) -->
+            <div class="box box-warning" id="ceRiesgos" style="display:none">
+                <div class="box-header with-border"><h3 class="box-title" id="ceRiesgosTitulo"></h3></div>
+                <div class="box-body" style="font-size:12px">
+                    <div id="ceRiesgosGrupos"></div>
+                    <p id="ceRiesgosNota" style="margin:0"></p>
                 </div>
             </div>
         </div>

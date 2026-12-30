@@ -10,7 +10,7 @@ Rama `joel`. Nada de esto toca el flujo de ventas. **Probar siempre con una seri
    - **Si ya habías ejecutado la versión anterior** (tablas `obsequio*`): ejecutar solo `docs/sql/comprobantes-especiales-migracion.sql` (una vez; renombra y conserva datos). **No ejecutar los dos.**
 2. Acceso: el módulo aparece para todos los usuarios con permiso de **facturación**.
 3. Verificar que `BG01` y `FG01` no estén en uso por otra serie del sistema/eFact.
-4. El inafecto (sin IGV) está **desactivado**. Solo se activa con `define("GRATUITAS_PERMITE_INAFECTO", true);` y confirmación escrita de Contabilidad.
+4. El inafecto (sin IGV, 32 y 34) está **habilitado** desde el 30-dic-2026 a pedido de Contabilidad; por defecto se sigue sugiriendo con IGV. **Aún no se probó en eFact.** Para desactivarlo: `define("GRATUITAS_PERMITE_INAFECTO", false);` en `config.php`.
 5. Correlativo: vive en `comp_especial_seriejf.correlativo` (último usado). **No reiniciar** si el número ya llegó a eFact.
 
 ## 1. Boleta de prueba (trabajador, con IGV) — ✔ hecha
