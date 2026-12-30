@@ -47,6 +47,7 @@
             autoWidth: false,
             columns: [
                 { data: null, className: "ce-nowrap", render: function (r) { return "<b>" + esc(r.documento) + "</b><br><small class='text-muted'>" + (r.tipo_doc === "01" ? "Factura" : "Boleta") + "</small>"; } },
+                { data: "id", orderable: false, searchable: false, className: "all text-center", render: function (v) { return "<input type='checkbox' class='ceSel' value='" + esc(v) + "'>"; } },
                 { data: "fecha_emision", className: "text-center ce-nowrap", render: function (v) { var p = String(v || "").split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : esc(v); } },
                 { data: null, render: function (r) { return "<div style='min-width:170px'>" + esc(r.receptor_nombre) + "<br><small class='text-muted'>" + ({ "6": "RUC ", "1": "DNI ", "4": "C. Extranj. ", "0": "Sin doc. " }[r.receptor_tipo_doc] || "") + esc(r.receptor_doc) + "</small></div>"; } },
                 { data: "tipo_operacion", className: "ce-nowrap", render: function (v) {
@@ -84,6 +85,86 @@
                 } }
             ]
         });
+        // Selección para imprimir en bloque: se conserva al cambiar de página
+        var sel = {};
+        function filasListado() { return tabla.rows({ search: "applied" }).data().toArray(); }
+        function pintarSeleccion() {
+            var n = Object.keys(sel).length, $chk = $("#ceTabla tbody .ceSel");
+            $chk.each(function () { this.checked = !!sel[this.value]; });
+            $("#ceSelPagina").prop("checked", $chk.length > 0 && $chk.not(":checked").length === 0);
+            $("#ceSelN").text(n);
+            $("#ceSelTotal").text(filasListado().length);
+            $("#ceImprimirSel").prop("disabled", !n);
+            $("#ceSelNada").toggle(n > 0);
+            var porEnviar = pendientesSel().length;
+            $("#ceSelEnv").text(porEnviar);
+            $("#ceEnviarSel").prop("disabled", !porEnviar || enviando);
+        }
+        // Seleccionados que aún no se envían, por número (de menor a mayor)
+        function pendientesSel() {
+            return tabla.rows().data().toArray().filter(function (r) { return sel[r.id] && r.estado === "GENERADO"; })
+                .sort(function (a, b) { return a.documento < b.documento ? -1 : 1; });
+        }
+        // Envío en bloque: uno por uno con la misma acción "enviar". Se detiene tras 3 fallos seguidos.
+        var enviando = false;
+        $(window).on("beforeunload", function () { if (enviando) return "Se están enviando comprobantes a eFact."; });
+        function enviarBloque(cola) {
+            var total = cola.length, enviados = 0, fallos = [], seguidos = 0, $e = $("#ceEnvioEstado");
+            enviando = true;
+            pintarSeleccion();
+            (function sig() {
+                if (!cola.length || seguidos >= 3) {
+                    enviando = false;
+                    var h = "<b>Enviados a la carpeta de eFact: " + enviados + " de " + total + ".</b>";
+                    if (cola.length) h += " Se detuvo por 3 fallos seguidos; " + cola.length + " quedaron sin intentar.";
+                    if (fallos.length) h += "<br>No se enviaron:<br>" + $.map(fallos, esc).join("<br>");
+                    $e.attr("class", "alert alert-" + (fallos.length ? "warning" : "success")).html(h);
+                    cargar();
+                    return;
+                }
+                var r = cola.shift();
+                $e.attr("class", "alert alert-info").html("<i class='fa fa-spinner fa-spin'></i> Enviando " + esc(r.documento) + " (" + (total - cola.length) + " de " + total + "). No cierres esta página.").show();
+                $.post(URL, { accion: "enviar", id: r.id }, null, "json").done(function () {
+                    enviados++; seguidos = 0;
+                    delete sel[r.id];
+                }).fail(function (xhr) {
+                    var m = "Error de comunicación. Revisa su estado en el listado.";
+                    try { m = JSON.parse(xhr.responseText).msg || m; } catch (e) {}
+                    fallos.push(r.documento + ": " + m); seguidos++;
+                }).always(sig);
+            })();
+        }
+        $("#ceEnviarSel").on("click", function () {
+            var cola = pendientesSel();
+            if (enviando || !cola.length) return;
+            if (String($(this).data("local")) === "1") { err("Este equipo está en modo desarrollo: los archivos no llegarían a eFact. Haz el envío en bloque desde el servidor."); return; }
+            var igv = 0;
+            $.each(cola, function (i, r) { igv += Number(r.igv_informativo); });
+            confirmar("¿Enviar " + cola.length + " comprobante(s) a eFact?",
+                "Del " + cola[0].documento + " al " + cola[cola.length - 1].documento + ", IGV informativo S/ " + m2(igv) + ". Ya no se podrán editar ni anular desde aquí.",
+                "Sí, enviar", function () { enviarBloque(cola); });
+        });
+        function marcar(id, si) { if (si) sel[id] = true; else delete sel[id]; }
+        tabla.on("draw", pintarSeleccion);
+        $("#ceTabla").on("change", ".ceSel", function () { marcar(this.value, this.checked); pintarSeleccion(); });
+        $("#ceSelPagina").on("change", function () {
+            var si = this.checked;
+            $("#ceTabla tbody .ceSel").each(function () { marcar(this.value, si); });
+            pintarSeleccion();
+        });
+        $("#ceSelTodos").on("click", function () {
+            $.each(filasListado(), function (i, r) { marcar(r.id, true); });
+            pintarSeleccion();
+        });
+        $("#ceSelNada").on("click", function () { sel = {}; pintarSeleccion(); });
+        $("#ceImprimirSel").on("click", function () {
+            var ids = Object.keys(sel), max = Number($(this).data("max"));
+            if (!ids.length) return;
+            if (ids.length > max) { err("Se pueden imprimir hasta " + max + " comprobantes a la vez. Filtra por lote o quita algunos."); return; }
+            $("<form method='post' target='_blank' action='vistas/reportes_ticket/impresion_comprobante_especial.php'>")
+                .append($("<input type='hidden' name='ids'>").val(ids.join(","))).appendTo("body").submit().remove();
+        });
+
         // Filtros en la URL (?desde=&hasta=&estado=&tipo=&lote=) para conservarlos al recargar o compartir el enlace
         var desdeInicial = $("#ceDesde").val(), hastaInicial = $("#ceHasta").val();
         var filtrosUrl = new URLSearchParams(window.location.search);
@@ -109,6 +190,10 @@
         function cargar() {
             guardarFiltrosUrl();
             $.getJSON(URL, { accion: "listar", desde: $("#ceDesde").val(), hasta: $("#ceHasta").val(), estado: $("#ceEstadoFiltro").val(), tipo_operacion: $("#ceTipoFiltro").val(), lote: $.trim($("#ceLoteFiltro").val()) }, function (r) {
+                // Lo que ya no está en el listado sale de la selección
+                var vigentes = {};
+                $.each(r.datos || [], function (i, d) { if (sel[d.id]) vigentes[d.id] = true; });
+                sel = vigentes;
                 tabla.clear().rows.add(r.datos || []).draw();
             }).fail(ajaxErr);
         }

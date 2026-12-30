@@ -98,6 +98,22 @@ function ceImpFilaItem($v)
 /** Devuelve el HTML completo de la impresión. $g = ModeloComprobantesEspeciales::mdlObtener(). */
 function ceImpresionHtml($g, $baseCss = "css/ticket_v9.css", $baseImg = "../../vistas/img/plantilla/")
 {
+    return ceImpDocumento($g["documento"], ceImpPaginas($g, $baseImg), $baseCss);
+}
+
+/** Impresión en bloque: varios comprobantes en un solo documento, cada uno desde una hoja nueva. Abre el diálogo de impresión. */
+function ceImpresionBloqueHtml($lista, $baseCss = "css/ticket_v9.css", $baseImg = "../../vistas/img/plantilla/")
+{
+    $cuerpo = "";
+    foreach ($lista as $g) {
+        $cuerpo .= ceImpPaginas($g, $baseImg);
+    }
+    return ceImpDocumento(count($lista) . " comprobantes", $cuerpo, $baseCss, true);
+}
+
+/** Hojas (div.pagina) de un comprobante. */
+function ceImpPaginas($g, $baseImg)
+{
     $esFactura = $g["tipo_doc"] === "01";
     $tipoDocumento = $esFactura ? "FACTURA" : "BOLETA";
     $partes = explode("-", $g["documento"]);
@@ -265,29 +281,7 @@ function ceImpresionHtml($g, $baseCss = "css/ticket_v9.css", $baseImg = "../../v
     $paginas = ceImpParticionar($modelo, $LINEAS_PAGINA, $LINEAS_CAB_P1, $LINEAS_CAB_P2, $LINEAS_PIE, $LINEAS_CONTINUA, $CHARS_LINEA_DESC);
     $totalPaginas = count($paginas);
 
-    $html = '<html>
-
-<head>
-    <meta http-equiv="content-type" content="text/html; charset=utf-8" />
-    <title>' . ceImpH($g["documento"]) . '</title>
-    <link href="' . $baseCss . '" rel="stylesheet" type="text/css">
-    <style>
-        @media print {
-            .pagina { page-break-after: always; }
-            .pagina:last-child { page-break-after: auto; }
-            .bloque-final { page-break-inside: avoid; break-inside: avoid; }
-        }
-        .bloque-final { page-break-inside: avoid; break-inside: avoid; }
-        .pie-documento .pie-legal { padding-top: 4px; font-size: 11px; }
-        .pagina { box-sizing: border-box; }
-        .pagina-detalle { min-height: 0; }
-        .continuar-hoja { text-align: center; margin: 8px 0 0; font-size: 12px; font-style: italic; }
-        .tabla-items td { font-size: 12px; line-height: 1.15; padding: 1px 2px; vertical-align: top; }
-    </style>
-</head>
-
-<body>
-    <div class="zona_impresion">';
+    $html = '';
     foreach ($paginas as $indice => $itemsPagina) {
         $esUltima = ($indice === $totalPaginas - 1);
         $esPrimera = ($indice === 0);
@@ -316,10 +310,37 @@ function ceImpresionHtml($g, $baseCss = "css/ticket_v9.css", $baseImg = "../../v
         }
         $html .= '</div>';
     }
-    $html .= '
+    return $html;
+}
+
+/** Envuelve las hojas en el documento HTML con los estilos de impresión. */
+function ceImpDocumento($titulo, $cuerpo, $baseCss, $imprimir = false)
+{
+    return '<html>
+
+<head>
+    <meta http-equiv="content-type" content="text/html; charset=utf-8" />
+    <title>' . ceImpH($titulo) . '</title>
+    <link href="' . $baseCss . '" rel="stylesheet" type="text/css">
+    <style>
+        @media print {
+            .pagina { page-break-after: always; }
+            .pagina:last-child { page-break-after: auto; }
+            .bloque-final { page-break-inside: avoid; break-inside: avoid; }
+        }
+        .bloque-final { page-break-inside: avoid; break-inside: avoid; }
+        .pie-documento .pie-legal { padding-top: 4px; font-size: 11px; }
+        .pagina { box-sizing: border-box; }
+        .pagina-detalle { min-height: 0; }
+        .continuar-hoja { text-align: center; margin: 8px 0 0; font-size: 12px; font-style: italic; }
+        .tabla-items td { font-size: 12px; line-height: 1.15; padding: 1px 2px; vertical-align: top; }
+    </style>
+</head>
+
+<body>
+    <div class="zona_impresion">' . $cuerpo . '
     </div>
 </body>
 
-</html>';
-    return $html;
+</html>' . ($imprimir ? '<script>window.onload = function () { window.print(); };</script>' : '');
 }

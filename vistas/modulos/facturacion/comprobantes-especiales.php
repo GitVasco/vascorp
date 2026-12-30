@@ -60,10 +60,17 @@
                 </div>
             </div>
             <div class="box-body">
+                <div style="margin-bottom:10px">
+                    <button type="button" class="btn btn-success btn-sm" id="ceImprimirSel" data-max="<?= ControladorComprobantesEspeciales::MAX_IMPRESION; ?>" disabled><i class="fa fa-print"></i> Imprimir seleccionados (<span id="ceSelN">0</span>)</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="ceEnviarSel" data-local="<?= ControladorComprobantesEspeciales::envioEsLocal() ? "1" : "0"; ?>" disabled><i class="fa fa-paper-plane"></i> Enviar seleccionados a eFact (<span id="ceSelEnv">0</span>)</button>
+                    <button type="button" class="btn btn-default btn-sm" id="ceSelTodos"><i class="fa fa-check-square-o"></i> Seleccionar todo el listado (<span id="ceSelTotal">0</span>)</button>
+                    <button type="button" class="btn btn-default btn-sm" id="ceSelNada" style="display:none"><i class="fa fa-times"></i> Quitar selección</button>
+                </div>
+                <div class="alert alert-info" id="ceEnvioEstado" style="display:none"></div>
                 <table class="table table-bordered table-striped dt-responsive" id="ceTabla" width="100%">
                     <thead>
                         <tr>
-                            <th>Documento</th><th class="text-center">Emisión</th><th>Receptor</th><th>Tipo</th><th>Categoría</th>
+                            <th>Documento</th><th class="text-center"><input type="checkbox" id="ceSelPagina" title="Seleccionar esta página"></th><th class="text-center">Emisión</th><th>Receptor</th><th>Tipo</th><th>Categoría</th>
                             <th>Afectación IGV</th><th class="text-right">Op. gratuita</th><th class="text-right">IGV inf.</th>
                             <th>Lote</th><th class="text-center">Estado</th><th class="text-center">Acciones</th>
                         </tr>

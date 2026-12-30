@@ -15,6 +15,7 @@ class ControladorComprobantesEspeciales
     const RUC_EMISOR = "20513613939";
     const IGV = 0.18;
     const MAX_RECEPTORES = 300;
+    const MAX_IMPRESION = 500; // comprobantes por impresión en bloque
 
     // «Clientes varios»: receptor sin identificar, tipo 0 como el cliente VENTAS VARIOS que eFact ya procesa.
     // Tope: Reglamento de Comprobantes de Pago, art. 8 num. 3.10 (sobre S/ 700 hay que identificar al receptor).
@@ -626,6 +627,18 @@ class ControladorComprobantesEspeciales
             return $ruta;
         }
         return __DIR__ . "/" . $ruta;
+    }
+
+    /**
+     * true si config.php apunta a la carpeta local de pruebas (../efact/), que eFact no lee.
+     * El envío en bloque se bloquea: marcaría ENVIADO en la base sin que el archivo llegue a eFact.
+     */
+    public static function envioEsLocal()
+    {
+        if (!defined("DESTINO_BOLETA")) {
+            require_once __DIR__ . "/config.php";
+        }
+        return strpos(DESTINO_BOLETA, "../efact/") === 0;
     }
 
     /** Deja el CSV en la carpeta que vigila eFact y marca ENVIADO. */
