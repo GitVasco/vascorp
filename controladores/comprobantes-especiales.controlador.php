@@ -49,13 +49,20 @@ class ControladorComprobantesEspeciales
                         self::permiteInafecto()
                             ? "Sin IGV (32 y 34): el IGV sale en 0.00. Usarlo solo por indicación de Contabilidad; ver el cuadro de riesgos."
                             : "Sin IGV (inafecto): desactivado.",
-                        "Motivo: texto claro, ej. ENTREGA A TRABAJADORES.",
+                        "Motivo: se llena según el destinatario y debe coincidir con él. Sale impreso; si no hay observaciones, también sale ahí.",
                         "Fecha de emisión: hasta 7 días atrás.",
                     ),
                     "codigos_titulo" => "Qué afectación elegir",
                     "codigos" => self::codigosAyudaGratuita(),
                     "nota" => "Si es una prueba: enviar, revisar en eFact, dar de baja en su portal y pulsar «Dar de baja» en el listado.",
                     "riesgos" => self::riesgosGratuita(),
+                ),
+                // Códigos que corresponden a cada destinatario (el formulario solo muestra estos)
+                "afectaciones_categoria" => array(
+                    "TRABAJADOR" => array("11", "14", "16", "32", "34"),
+                    "CLIENTE" => array("11", "13", "14", "32"),
+                    "PROVEEDOR" => array("11", "13", "14", "32"),
+                    "OTRO" => array("11", "12", "13", "14", "32"),
                 ),
                 "sugerido" => array(
                     "TRABAJADOR" => array("afe" => "16", "motivo" => "ENTREGA A TRABAJADORES"),
@@ -231,6 +238,39 @@ class ControladorComprobantesEspeciales
         return $v;
     }
 
+    /**
+     * El destinatario, el código y los textos impresos deben hablar de lo mismo (ej. no «ENTREGA A TRABAJADORES»
+     * en un obsequio a clientes). Devuelve el mensaje de error o "" si es coherente.
+     */
+    private static function errorCoherencia($perfil, $cat, $afe, $motivo, $obs)
+    {
+        $nombre = isset($perfil["categorias"][$cat]) ? $perfil["categorias"][$cat] : $cat;
+        if (isset($perfil["afectaciones_categoria"][$cat]) && !in_array((string) $afe, $perfil["afectaciones_categoria"][$cat], true)) {
+            return "El código " . $afe . " no corresponde al destinatario «" . $nombre . "». Revisa Destinatarios y Afectación IGV.";
+        }
+        $palabras = array("TRABAJADOR", "CLIENTE", "PROVEEDOR");
+        foreach (array("motivo" => $motivo, "observación" => $obs) as $campo => $texto) {
+            $texto = strtoupper(trim((string) $texto));
+            if (in_array($cat, $palabras, true)) {
+                $malo = false;
+                foreach ($palabras as $p) {
+                    $malo = $malo || ($p !== $cat && strpos($texto, $p) !== false);
+                }
+                $malo = $malo && strpos($texto, $cat) === false;
+            } else {
+                // «Otro» admite texto libre, salvo los motivos estándar de los demás destinatarios
+                $malo = false;
+                foreach (isset($perfil["sugerido"]) ? $perfil["sugerido"] : array() as $s) {
+                    $malo = $malo || ($s["motivo"] !== "" && $texto === $s["motivo"]);
+                }
+            }
+            if ($malo) {
+                return "El texto de " . $campo . " «" . $texto . "» no corresponde al destinatario «" . $nombre . "».";
+            }
+        }
+        return "";
+    }
+
     private static function esGravado($afectacion)
     {
         return (int) $afectacion >= 11 && (int) $afectacion <= 16;
@@ -284,6 +324,10 @@ class ControladorComprobantesEspeciales
             return array("ok" => false, "msg" => "Escribe el motivo (ej. ENTREGA A TRABAJADORES).");
         }
         $obs = $g("observaciones", 200);
+        $error = self::errorCoherencia($perfil, $cat, $afe, $motivo, $obs);
+        if ($error !== "") {
+            return array("ok" => false, "msg" => $error);
+        }
 
         // Ítems
         $items = array();
@@ -650,6 +694,11 @@ class ControladorComprobantesEspeciales
         }
         if ($a["g"]["estado"] !== "GENERADO") {
             return array("ok" => false, "msg" => "El comprobante ya está " . $a["g"]["estado"] . ".");
+        }
+        $tipoOp = !empty($a["g"]["tipo_operacion"]) ? $a["g"]["tipo_operacion"] : self::TIPO_DEFECTO;
+        $error = self::errorCoherencia(self::perfil($tipoOp), $a["g"]["categoria"], $a["g"]["afectacion"], $a["g"]["motivo"], $a["g"]["observaciones"]);
+        if ($error !== "") {
+            return array("ok" => false, "msg" => $error . " Elimínalo o anúlalo y vuelve a crearlo.");
         }
         require_once __DIR__ . "/config.php";
         $nombre = $a["nombre"];

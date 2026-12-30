@@ -446,7 +446,6 @@
             function cargarPerfil() {
                 var p = perfilActual();
                 $("#ceCategoria").html(opciones(p.categorias));
-                $("#ceAfectacion").html(opciones(p.afectaciones));
                 refrescarSP();
                 pintarAyuda();
                 sugerir();
@@ -454,8 +453,16 @@
             function sugerir() {
                 var p = perfilActual();
                 var s = (p.sugerido || {})[$("#ceCategoria").val()] || { afe: "", motivo: "" };
-                if (s.afe && p.afectaciones[s.afe]) $("#ceAfectacion").val(s.afe).selectpicker("refresh");
-                if (!$.trim($("#ceMotivo").val()) || $("#ceMotivo").data("auto")) { $("#ceMotivo").val(s.motivo).data("auto", true); }
+                // Solo los códigos que corresponden al destinatario elegido
+                var permitidos = (p.afectaciones_categoria || {})[$("#ceCategoria").val()], afes = {};
+                $.each(p.afectaciones, function (k, v) { if (!permitidos || permitidos.indexOf(String(k)) >= 0) afes[k] = v; });
+                $("#ceAfectacion").html(opciones(afes));
+                if (s.afe && afes[s.afe]) $("#ceAfectacion").val(s.afe);
+                $("#ceAfectacion").selectpicker("refresh");
+                // El motivo sigue al destinatario, salvo que sea un texto propio del usuario
+                var actual = $.trim($("#ceMotivo").val()).toUpperCase(), estandar = false;
+                $.each(p.sugerido || {}, function (k, v) { if (v.motivo && v.motivo === actual) estandar = true; });
+                if (!actual || estandar || $("#ceMotivo").data("auto")) { $("#ceMotivo").val(s.motivo).data("auto", true); }
                 recalcular();
             }
             $("#ceMotivo").on("input", function () { $(this).data("auto", false); });
