@@ -285,7 +285,7 @@
     function filaItem() {
         return "<tr class='ceItem'>" +
             "<td><input type='text' class='form-control input-sm i-cod' maxlength='30'></td>" +
-            "<td><input type='text' class='form-control input-sm i-desc' maxlength='250' placeholder='Ej. CANASTA NAVIDEÑA - ENTREGA A TRABAJADORES'></td>" +
+            "<td><input type='text' class='form-control input-sm i-desc' maxlength='250' placeholder='Ej. CANASTA NAVIDEÑA 2026 - A'></td>" +
             "<td><select class='form-control input-sm selectpicker i-und' data-width='100%' data-container='body'>" + opciones(cat.unidades) + "</select></td>" +
             "<td><input type='number' class='form-control input-sm i-cant' min='0' step='0.001' value='1'></td>" +
             "<td><input type='number' class='form-control input-sm i-ref' min='0' step='0.01'></td>" +
@@ -323,15 +323,18 @@
         $("#ceTotIgv").text(m2(igv));
     }
 
+    var VARIOS_NOMBRE = "CLIENTES VARIOS";   // nombre por defecto de una boleta sin documento
+
     function pintarReceptores() {
         var $t = $("#ceReceptores tbody").empty();
         var b = 0, f = 0;
         $.each(receptores, function (i, r) {
             var varios = r.tipo === "0", carnet = !varios && r.doc.length === 9;
+            if (varios && !$.trim(r.nombre)) r.nombre = VARIOS_NOMBRE;
             var tipo = r.doc.length === 11 ? "Factura" : (r.doc.length === 8 || carnet) ? "Boleta" : "<span class='text-red'>inválido</span>";
             if (r.doc.length === 11) f++; else if (r.doc.length === 8 || carnet) b++;
             $t.append("<tr data-i='" + i + "'><td>" + (varios ? "Sin doc." : esc(r.doc)) + (carnet ? "<br><small class='text-muted'>Carnet extranj.</small>" : "") + "</td>" +
-                "<td><input type='text' class='form-control input-sm r-nombre" + (r.nombre ? "" : " ceVacio") + "' maxlength='100' placeholder='Escribe el nombre' value='" + esc(r.nombre) + "'" + (varios ? " readonly" : "") + (r.nombre ? "" : " style='border-color:#dd4b39'") + "></td>" +
+                "<td><input type='text' class='form-control input-sm r-nombre" + (r.nombre ? "" : " ceVacio") + "' maxlength='100' placeholder='Escribe el nombre' value='" + esc(r.nombre) + "'" + (varios ? " title='Déjalo así o escribe un nombre'" : "") + (r.nombre ? "" : " style='border-color:#dd4b39'") + "></td>" +
                 "<td><input type='text' class='form-control input-sm r-dir' maxlength='100' value='" + esc(r.direccion) + "'></td>" +
                 "<td>" + tipo + "</td><td><button type='button' class='btn btn-xs btn-danger r-del'><i class='fa fa-times'></i></button></td></tr>");
         });
@@ -413,7 +416,7 @@
         if (consultando) return;
         var pend = [], fallidos = [];
         // Los carnets de extranjería (9) no tienen búsqueda: van directo a "escribir a mano"
-        $.each(receptores, function (i, r) { if (!r.nombre) { if (r.doc.length === 9) fallidos.push(r.doc); else pend.push(i); } });
+        $.each(receptores, function (i, r) { if (!r.nombre && r.tipo !== "0") { if (r.doc.length === 9) fallidos.push(r.doc); else pend.push(i); } });
         if (!pend.length && !fallidos.length) { estadoDoc("No hay nombres pendientes.", "text-muted"); return; }
         consultando = true;
         var total = pend.length, hechos = 0;
@@ -488,11 +491,17 @@
             else estadoDoc("", "");
         }).on("keydown", function (e) { if (e.which === 13) { e.preventDefault(); buscarDoc(); } });
         $("#ceDocBtn").on("click", buscarDoc);
-        // Cada clic agrega una boleta sin identificar (el servidor fija documento y nombre, y valida el tope)
+        // Cada clic agrega una boleta sin documento (el servidor fija el documento y valida el tope); el nombre es opcional
         $("#ceVarios").on("click", function () {
-            receptores.push({ tipo: "0", doc: "00000000", nombre: "CLIENTES VARIOS", direccion: "", ubigeo: "", dpto: "", prov: "", dist: "", email: "" });
+            receptores.push({ tipo: "0", doc: "00000000", nombre: VARIOS_NOMBRE, direccion: "", ubigeo: "", dpto: "", prov: "", dist: "", email: "" });
             pintarReceptores();
-            estadoDoc("<i class='fa fa-check'></i> Boleta para clientes varios agregada.", "text-green");
+            estadoDoc("<i class='fa fa-check'></i> Boleta agregada. Déjala como " + VARIOS_NOMBRE + " o escribe un nombre en la lista.", "text-green");
+            $("#ceReceptores tbody tr:last .r-nombre").focus().select();
+        });
+        // Sin documento y sin nombre: vuelve a CLIENTES VARIOS
+        $("#ceReceptores").on("change", ".r-nombre", function () {
+            var r = receptores[$(this).closest("tr").data("i")];
+            if (r && r.tipo === "0" && !$.trim($(this).val())) { r.nombre = VARIOS_NOMBRE; $(this).val(VARIOS_NOMBRE); }
         });
         $("#ceAgregarLista").on("click", agregarLista);
         $("#ceConsultarTodos").on("click", consultarTodos);

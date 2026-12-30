@@ -42,7 +42,7 @@ class ControladorComprobantesEspeciales
                     "titulo" => "Cómo emitir una operación gratuita",
                     "pasos" => array(
                         "Un comprobante por receptor: DNI (8 dígitos) o carnet de extranjería (9) = boleta; RUC (11) = factura.",
-                        "Clientes varios: boleta sin nombre ni documento, hasta S/ " . self::MAX_SIN_IDENTIFICAR . ". Evitarlo en regalos a trabajadores: no queda constancia de quién lo recibió.",
+                        "Clientes varios: boleta sin documento, hasta S/ " . self::MAX_SIN_IDENTIFICAR . ". Se deja «" . self::VARIOS_NOMBRE . "» o se escribe un nombre en la lista. Evitarlo en regalos a trabajadores: no queda constancia de quién lo recibió.",
                         "El importe total sale en S/ 0.00; el valor del regalo va como operación gratuita.",
                         "Valor referencial: por unidad y sin IGV (costo de compra u otro que defina Contabilidad).",
                         "Con IGV (11–16): el IGV 18 % se muestra solo como informativo; lo asume Vasco.",
@@ -335,7 +335,6 @@ class ControladorComprobantesEspeciales
         $rawItems = isset($in["items"]) && is_array($in["items"]) ? $in["items"] : array();
         foreach ($rawItems as $it) {
             $desc = self::t(isset($it["descripcion"]) ? $it["descripcion"] : "", 250);
-            $desc = str_replace(array("Ñ", "ñ"), array("N", "n"), $desc);
             if ($desc === "") {
                 continue;
             }
@@ -419,7 +418,10 @@ class ControladorComprobantesEspeciales
             if (!$varios) {
                 $vistos[$doc] = true;
             }
-            $nombre = $varios ? self::VARIOS_NOMBRE : self::t(isset($r["nombre"]) ? $r["nombre"] : "", 100);
+            $nombre = self::t(isset($r["nombre"]) ? $r["nombre"] : "", 100);
+            if ($varios && $nombre === "") {
+                $nombre = self::VARIOS_NOMBRE; // el nombre es opcional sin documento
+            }
             if ($nombre === "") {
                 return array("ok" => false, "msg" => "Receptor " . $n . " (" . $doc . "): falta el nombre o razón social.");
             }
@@ -615,7 +617,7 @@ class ControladorComprobantesEspeciales
             $campos = array(
                 "A" => $i, "B" => $it["unidad_cod"],
                 "C" => number_format((float) $it["cantidad"], 3, ".", ""),
-                "D" => $it["descripcion"],
+                "D" => str_replace(array("Ñ", "ñ"), array("N", "n"), $it["descripcion"]), // sin Ñ, como en las ventas
                 "E" => "0.00", "F" => "01",
                 "G" => self::m($it["valor_ref_unit"]), "H" => "02",
                 "I" => $igvL, "J" => $igvL,

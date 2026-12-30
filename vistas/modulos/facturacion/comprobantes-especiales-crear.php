@@ -105,7 +105,7 @@
                         <textarea class="form-control" rows="5" id="cePegar" placeholder="47099761&#9;PEREZ GOMEZ JUAN&#10;20293847038&#9;EMPRESA SAC&#10;70300893"></textarea>
                         <button type="button" class="btn btn-sm btn-default" id="ceAgregarLista" style="margin-top:6px"><i class="fa fa-plus"></i> Agregar a la lista</button>
                         <button type="button" class="btn btn-sm btn-info" id="ceConsultarTodos" style="margin-top:6px"><i class="fa fa-search"></i> Reintentar búsqueda</button>
-                        <button type="button" class="btn btn-sm btn-default" id="ceVarios" style="margin-top:6px" title="Boleta sin nombre ni documento, hasta S/ <?= ControladorComprobantesEspeciales::MAX_SIN_IDENTIFICAR; ?>"><i class="fa fa-user-o"></i> Clientes varios</button>
+                        <button type="button" class="btn btn-sm btn-default" id="ceVarios" style="margin-top:6px" title="Boleta sin documento; el nombre es opcional. Hasta S/ <?= ControladorComprobantesEspeciales::MAX_SIN_IDENTIFICAR; ?>"><i class="fa fa-user-o"></i> Clientes varios</button>
                     </div>
                     <div class="col-md-7 table-responsive">
                         <table class="table table-condensed" id="ceReceptores">
