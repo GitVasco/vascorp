@@ -104,7 +104,8 @@ function ceImpresionHtml($g, $baseCss = "css/ticket_v9.css", $baseImg = "../../v
     $docNumFmt = $partes[0] . "-" . $partes[1];
     $moneda = "S/";
     $gravado = (int) $g["afectacion"] >= 11 && (int) $g["afectacion"] <= 16;
-    $tipDocCli = $g["receptor_tipo_doc"] === "6" ? "RUC" : "DNI";
+    $tiposDocCli = array("6" => "RUC", "1" => "DNI", "4" => "C. Extranj.", "0" => "Sin doc.");
+    $tipDocCli = isset($tiposDocCli[$g["receptor_tipo_doc"]]) ? $tiposDocCli[$g["receptor_tipo_doc"]] : "Doc.";
     $ciudad = trim(implode(" - ", array_filter(array($g["receptor_dpto"], $g["receptor_prov"], $g["receptor_dist"]))));
     $fecha = date("d/m/Y", strtotime($g["fecha_emision"]));
     $afeTxt = !empty($g["afectacion_texto"]) ? $g["afectacion_texto"] : $g["afectacion"];

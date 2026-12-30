@@ -16,6 +16,12 @@ class ControladorComprobantesEspeciales
     const IGV = 0.18;
     const MAX_RECEPTORES = 300;
 
+    // «Clientes varios»: receptor sin identificar, tipo 0 como el cliente VENTAS VARIOS que eFact ya procesa.
+    // Tope: Reglamento de Comprobantes de Pago, art. 8 num. 3.10 (sobre S/ 700 hay que identificar al receptor).
+    const VARIOS_DOC = "00000000";
+    const VARIOS_NOMBRE = "CLIENTES VARIOS";
+    const MAX_SIN_IDENTIFICAR = 700;
+
     const TIPO_DEFECTO = "GRATUITA";
 
     /**
@@ -34,7 +40,8 @@ class ControladorComprobantesEspeciales
                 "ayuda" => array(
                     "titulo" => "Cómo emitir una operación gratuita",
                     "pasos" => array(
-                        "Un comprobante por receptor: DNI (8 dígitos) = boleta; RUC (11) = factura.",
+                        "Un comprobante por receptor: DNI (8 dígitos) o carnet de extranjería (9) = boleta; RUC (11) = factura.",
+                        "Clientes varios: boleta sin nombre ni documento, hasta S/ " . self::MAX_SIN_IDENTIFICAR . ". Evitarlo en regalos a trabajadores: no queda constancia de quién lo recibió.",
                         "El importe total sale en S/ 0.00; el valor del regalo va como operación gratuita.",
                         "Valor referencial: por unidad y sin IGV (costo de compra u otro que defina Contabilidad).",
                         "Con IGV (11–16): el IGV 18 % se muestra solo como informativo; lo asume Vasco.",
@@ -341,20 +348,33 @@ class ControladorComprobantesEspeciales
         foreach ($rec as $r) {
             $n++;
             $doc = preg_replace('/\D/', '', isset($r["doc"]) ? (string) $r["doc"] : "");
-            if (strlen($doc) === 8) {
+            $varios = isset($r["tipo"]) && (string) $r["tipo"] === "0";
+            if ($varios) {
+                if (round($total + $igv, 2) > self::MAX_SIN_IDENTIFICAR) {
+                    return array("ok" => false, "msg" => "Receptor " . $n . ": «Clientes varios» solo se permite hasta S/ " . self::MAX_SIN_IDENTIFICAR . " por boleta. Identifica al receptor con su documento y nombre.");
+                }
+                $doc = self::VARIOS_DOC;
+                $tipoRec = "0";
+                $tipoDoc = "03";
+            } elseif (strlen($doc) === 8) {
                 $tipoRec = "1";
+                $tipoDoc = "03";
+            } elseif (strlen($doc) === 9) {
+                $tipoRec = "4"; // carnet de extranjería
                 $tipoDoc = "03";
             } elseif (strlen($doc) === 11 && preg_match('/^(10|15|17|20)/', $doc)) {
                 $tipoRec = "6";
                 $tipoDoc = "01";
             } else {
-                return array("ok" => false, "msg" => "Receptor " . $n . ": documento inválido (DNI de 8 o RUC de 11 dígitos).");
+                return array("ok" => false, "msg" => "Receptor " . $n . ": documento inválido (DNI de 8, carnet de extranjería de 9 o RUC de 11 dígitos).");
             }
-            if (isset($vistos[$doc])) {
+            if (!$varios && isset($vistos[$doc])) {
                 return array("ok" => false, "msg" => "Receptor " . $n . ": el documento " . $doc . " está repetido en el lote.");
             }
-            $vistos[$doc] = true;
-            $nombre = self::t(isset($r["nombre"]) ? $r["nombre"] : "", 100);
+            if (!$varios) {
+                $vistos[$doc] = true;
+            }
+            $nombre = $varios ? self::VARIOS_NOMBRE : self::t(isset($r["nombre"]) ? $r["nombre"] : "", 100);
             if ($nombre === "") {
                 return array("ok" => false, "msg" => "Receptor " . $n . " (" . $doc . "): falta el nombre o razón social.");
             }

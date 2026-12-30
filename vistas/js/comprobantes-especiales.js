@@ -41,12 +41,14 @@
     function iniciarListado() {
         var tabla = $("#ceTabla").DataTable({
             order: [[0, "desc"]],
+            pageLength: 20,
+            lengthMenu: [20, 50, 100],
             language: { emptyTable: "No hay comprobantes en el rango", search: "Buscar:", lengthMenu: "Mostrar _MENU_", info: "_TOTAL_ comprobante(s)", paginate: { next: "Sig.", previous: "Ant." } },
             autoWidth: false,
             columns: [
                 { data: null, className: "ce-nowrap", render: function (r) { return "<b>" + esc(r.documento) + "</b><br><small class='text-muted'>" + (r.tipo_doc === "01" ? "Factura" : "Boleta") + "</small>"; } },
                 { data: "fecha_emision", className: "text-center ce-nowrap", render: function (v) { var p = String(v || "").split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : esc(v); } },
-                { data: null, render: function (r) { return "<div style='min-width:170px'>" + esc(r.receptor_nombre) + "<br><small class='text-muted'>" + (r.receptor_tipo_doc === "6" ? "RUC " : "DNI ") + esc(r.receptor_doc) + "</small></div>"; } },
+                { data: null, render: function (r) { return "<div style='min-width:170px'>" + esc(r.receptor_nombre) + "<br><small class='text-muted'>" + ({ "6": "RUC ", "1": "DNI ", "4": "C. Extranj. ", "0": "Sin doc. " }[r.receptor_tipo_doc] || "") + esc(r.receptor_doc) + "</small></div>"; } },
                 { data: "tipo_operacion", className: "ce-nowrap", render: function (v) {
                     var p = cat && cat.perfiles ? cat.perfiles[v] : null;
                     return esc(p && p.corto ? p.corto : (cat && cat.tipos && cat.tipos[v]) || v);
@@ -240,10 +242,11 @@
         var $t = $("#ceReceptores tbody").empty();
         var b = 0, f = 0;
         $.each(receptores, function (i, r) {
-            var tipo = r.doc.length === 11 ? "Factura" : r.doc.length === 8 ? "Boleta" : "<span class='text-red'>inválido</span>";
-            if (r.doc.length === 11) f++; else if (r.doc.length === 8) b++;
-            $t.append("<tr data-i='" + i + "'><td>" + esc(r.doc) + "</td>" +
-                "<td><input type='text' class='form-control input-sm r-nombre" + (r.nombre ? "" : " ceVacio") + "' maxlength='100' placeholder='Escribe el nombre' value='" + esc(r.nombre) + "'" + (r.nombre ? "" : " style='border-color:#dd4b39'") + "></td>" +
+            var varios = r.tipo === "0", carnet = !varios && r.doc.length === 9;
+            var tipo = r.doc.length === 11 ? "Factura" : (r.doc.length === 8 || carnet) ? "Boleta" : "<span class='text-red'>inválido</span>";
+            if (r.doc.length === 11) f++; else if (r.doc.length === 8 || carnet) b++;
+            $t.append("<tr data-i='" + i + "'><td>" + (varios ? "Sin doc." : esc(r.doc)) + (carnet ? "<br><small class='text-muted'>Carnet extranj.</small>" : "") + "</td>" +
+                "<td><input type='text' class='form-control input-sm r-nombre" + (r.nombre ? "" : " ceVacio") + "' maxlength='100' placeholder='Escribe el nombre' value='" + esc(r.nombre) + "'" + (varios ? " readonly" : "") + (r.nombre ? "" : " style='border-color:#dd4b39'") + "></td>" +
                 "<td><input type='text' class='form-control input-sm r-dir' maxlength='100' value='" + esc(r.direccion) + "'></td>" +
                 "<td>" + tipo + "</td><td><button type='button' class='btn btn-xs btn-danger r-del'><i class='fa fa-times'></i></button></td></tr>");
         });
@@ -258,10 +261,19 @@
     var buscandoDoc = false;
     function buscarDoc() {
         var doc = $("#ceDocBuscar").val().replace(/\D/g, "");
-        if (doc.length !== 8 && doc.length !== 11) { estadoDoc("Escribe un DNI (8) o RUC (11).", "text-red"); return; }
+        if (doc.length !== 8 && doc.length !== 9 && doc.length !== 11) { estadoDoc("Escribe un DNI (8), carnet de extranjería (9) o RUC (11).", "text-red"); return; }
         if (buscandoDoc) return;
         for (var k = 0; k < receptores.length; k++) {
             if (receptores[k].doc === doc) { estadoDoc("Ya está en la lista.", "text-orange"); $("#ceDocBuscar").select(); return; }
+        }
+        // Carnet de extranjería: no hay búsqueda de nombre, se escribe a mano
+        if (doc.length === 9) {
+            receptores.push({ doc: doc, nombre: "", direccion: "", ubigeo: "", dpto: "", prov: "", dist: "", email: "" });
+            $("#ceDocBuscar").val("");
+            pintarReceptores();
+            estadoDoc("Carnet de extranjería agregado. Escribe el nombre en la lista.", "text-orange");
+            $("#ceReceptores tbody tr:last .r-nombre").focus();
+            return;
         }
         buscandoDoc = true;
         estadoDoc("<i class='fa fa-spinner fa-spin'></i> Buscando " + esc(doc) + "…", "text-muted");
@@ -296,8 +308,8 @@
                 l = $.trim(l.slice(1, -1));
             }
             l = l.replace(/""/g, '"');
-            // DNI (8) o RUC (11) al inicio; lo que siga (tab, espacio, ; o ,) es el nombre
-            var m = l.match(/^(\d{8}|\d{11})(?:[\s;,]+(.*))?$/);
+            // DNI (8), carnet de extranjería (9) o RUC (11) al inicio; lo que siga (tab, espacio, ; o ,) es el nombre
+            var m = l.match(/^(\d{8}|\d{9}|\d{11})(?:[\s;,]+(.*))?$/);
             if (!m) { malos.push(l); return; }
             var doc = m[1];
             var nombre = $.trim(m[2] || "");
@@ -314,11 +326,12 @@
     var consultando = false;
     function consultarTodos() {
         if (consultando) return;
-        var pend = [];
-        $.each(receptores, function (i, r) { if (!r.nombre) pend.push(i); });
-        if (!pend.length) { estadoDoc("No hay nombres pendientes.", "text-muted"); return; }
+        var pend = [], fallidos = [];
+        // Los carnets de extranjería (9) no tienen búsqueda: van directo a "escribir a mano"
+        $.each(receptores, function (i, r) { if (!r.nombre) { if (r.doc.length === 9) fallidos.push(r.doc); else pend.push(i); } });
+        if (!pend.length && !fallidos.length) { estadoDoc("No hay nombres pendientes.", "text-muted"); return; }
         consultando = true;
-        var total = pend.length, hechos = 0, fallidos = [];
+        var total = pend.length, hechos = 0;
         (function sig() {
             if (!pend.length) {
                 consultando = false;
@@ -379,9 +392,16 @@
             clearTimeout(tDoc);
             if (v.length === 11) buscarDoc();
             else if (v.length === 8) tDoc = setTimeout(buscarDoc, 700);   // espera: puede ser el inicio de un RUC
+            else if (v.length === 9) estadoDoc("¿Carnet de extranjería? Pulsa Buscar o Enter para agregarlo.", "text-muted");
             else estadoDoc("", "");
         }).on("keydown", function (e) { if (e.which === 13) { e.preventDefault(); buscarDoc(); } });
         $("#ceDocBtn").on("click", buscarDoc);
+        // Cada clic agrega una boleta sin identificar (el servidor fija documento y nombre, y valida el tope)
+        $("#ceVarios").on("click", function () {
+            receptores.push({ tipo: "0", doc: "00000000", nombre: "CLIENTES VARIOS", direccion: "", ubigeo: "", dpto: "", prov: "", dist: "", email: "" });
+            pintarReceptores();
+            estadoDoc("<i class='fa fa-check'></i> Boleta para clientes varios agregada.", "text-green");
+        });
         $("#ceAgregarLista").on("click", agregarLista);
         $("#ceConsultarTodos").on("click", consultarTodos);
         $("#ceReceptores").on("input", ".r-nombre", function () { receptores[$(this).closest("tr").data("i")].nombre = $(this).val(); });

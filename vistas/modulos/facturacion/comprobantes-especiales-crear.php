@@ -95,20 +95,21 @@
             <div class="box-body">
                 <div class="row">
                     <div class="col-md-5">
-                        <label>Agregar por DNI / RUC <small class="text-muted">(busca solo al completar 8 u 11 dígitos)</small></label>
+                        <label>Agregar por DNI / RUC / carnet <small class="text-muted">(busca solo al completar 8 u 11 dígitos; carnet de 9: pulsa Buscar)</small></label>
                         <div class="input-group input-group-sm">
-                            <input type="text" class="form-control" id="ceDocBuscar" maxlength="11" inputmode="numeric" placeholder="DNI o RUC" autocomplete="off">
+                            <input type="text" class="form-control" id="ceDocBuscar" maxlength="11" inputmode="numeric" placeholder="DNI, RUC o carnet de extranjería" autocomplete="off">
                             <span class="input-group-btn"><button type="button" class="btn btn-primary" id="ceDocBtn"><i class="fa fa-search"></i> Buscar</button></span>
                         </div>
                         <div id="ceDocEstado" style="min-height:20px;margin:4px 0 12px;font-size:12px"></div>
-                        <label>O pegar una lista <small class="text-muted">(una por línea: DNI o RUC, nombre opcional; busca solos los que vengan sin nombre)</small></label>
+                        <label>O pegar una lista <small class="text-muted">(una por línea: DNI, RUC o carnet de 9 dígitos; nombre opcional salvo en carnets)</small></label>
                         <textarea class="form-control" rows="5" id="cePegar" placeholder="47099761&#9;PEREZ GOMEZ JUAN&#10;20293847038&#9;EMPRESA SAC&#10;70300893"></textarea>
                         <button type="button" class="btn btn-sm btn-default" id="ceAgregarLista" style="margin-top:6px"><i class="fa fa-plus"></i> Agregar a la lista</button>
                         <button type="button" class="btn btn-sm btn-info" id="ceConsultarTodos" style="margin-top:6px"><i class="fa fa-search"></i> Reintentar búsqueda</button>
+                        <button type="button" class="btn btn-sm btn-default" id="ceVarios" style="margin-top:6px" title="Boleta sin nombre ni documento, hasta S/ <?= ControladorComprobantesEspeciales::MAX_SIN_IDENTIFICAR; ?>"><i class="fa fa-user-o"></i> Clientes varios</button>
                     </div>
                     <div class="col-md-7 table-responsive">
                         <table class="table table-condensed" id="ceReceptores">
-                            <thead><tr><th style="width:120px">DNI / RUC</th><th>Nombre o razón social</th><th>Dirección</th><th style="width:90px">Comprob.</th><th style="width:40px"></th></tr></thead>
+                            <thead><tr><th style="width:120px">Documento</th><th>Nombre o razón social</th><th>Dirección</th><th style="width:90px">Comprob.</th><th style="width:40px"></th></tr></thead>
                             <tbody></tbody>
                         </table>
                         <div class="text-muted" id="ceResumenRec">Sin receptores.</div>
